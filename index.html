@@ -1,0 +1,2814 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Double-Sided LCC + CT Synchronous Rectification Simulator</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --border: #d8dee6;
+    --text: #1f2937;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --blue: #1f77b4;
+    --orange: #ff7f0e;
+    --green: #2ca02c;
+    --red: #d62728;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  header .sub {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary {
+    background: #334155;
+  }
+  button.secondary:hover { background: #475569; }
+  button.outline {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.outline:hover { background: #f1f5f9; }
+
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .sidebar {
+    width: 350px;
+    min-width: 310px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .section {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fcfdff;
+  }
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #334155;
+    margin: 0 0 8px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .param-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 10px;
+  }
+  .param-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .param-row.full {
+    grid-column: 1 / -1;
+  }
+  .param-row label {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .param-row input[type="number"] {
+    width: 100%;
+    padding: 4px 7px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 12px;
+    font-family: "Consolas", "SFMono-Regular", monospace;
+    background: #fff;
+  }
+  .param-row input[type="number"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  }
+  .param-row input[type="range"] {
+    width: 100%;
+    margin: 2px 0;
+  }
+  .mini-btn {
+    padding: 3px 8px;
+    font-size: 11px;
+    border-radius: 4px;
+  }
+
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .tabs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .tab-buttons {
+    display: flex;
+    gap: 4px;
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .tab-btn:hover { background: #f8fafc; color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .status-pills {
+    display: flex;
+    gap: 10px;
+    font-size: 11px;
+    font-family: "Consolas", monospace;
+    color: #334155;
+  }
+  .pill {
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 99px;
+  }
+
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 18px;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .plot-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  .plot-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px 6px 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .plot-card canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .k-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    max-width: 980px;
+    margin-left: auto;
+    margin-right: auto;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+  .k-bar input[type="range"] { flex: 1; }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 980px;
+    margin: 0 auto 12px auto;
+  }
+  .stress-table {
+    width: 100%;
+    max-width: 980px;
+    margin: 0 auto 14px auto;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 12px;
+    font-family: "Consolas", monospace;
+  }
+  .stress-table th, .stress-table td {
+    padding: 5px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: right;
+  }
+  .stress-table th {
+    background: #f8fafc;
+    color: #334155;
+    font-family: "Segoe UI", sans-serif;
+    font-weight: 600;
+  }
+  .stress-table td:first-child, .stress-table th:first-child {
+    text-align: left;
+  }
+  .metric-box {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--blue);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  .metric-box.orange { border-left-color: var(--orange); }
+  .metric-box.green { border-left-color: var(--green); }
+  .metric-box h4 { margin: 0 0 4px 0; font-size: 12px; }
+  .metric-vals {
+    display: flex;
+    justify-content: space-between;
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+  }
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 190px;
+    overflow-y: auto;
+    margin-top: 6px;
+  }
+  .history-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .history-item:hover {
+    border-color: var(--accent);
+    background: #eff6ff;
+  }
+  .history-item.active {
+    border-color: var(--accent);
+    background: #dbeafe;
+  }
+  .history-meta {
+    flex: 1;
+    min-width: 0;
+  }
+  .history-time {
+    font-size: 10px;
+    font-weight: 700;
+    color: #334155;
+    display: flex;
+    justify-content: space-between;
+  }
+  .history-desc {
+    font-size: 10.5px;
+    font-family: "Consolas", monospace;
+    color: #475569;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .history-del {
+    background: transparent;
+    color: #94a3b8;
+    border: none;
+    padding: 0 4px;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .history-del:hover {
+    background: transparent;
+    color: #dc2626;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Double-Sided LCC + CT 同期整流シミュレータ</h1>
+    <div class="sub">多高調波定常解析 (n = 1, 3, ..., N) / GNSS vs DPF=1 vs CT+RLCフィルタ位相検出</div>
+  </div>
+  <div class="header-actions">
+    <button class="secondary" id="btnPreset85k" title="85 kHz 基準設計プリセットを適用">85 kHz プリセット</button>
+    <button class="secondary" id="btnPreset678M" title="6.78 MHz ISM帯 WPT 設計プリセットを適用">6.78 MHz プリセット</button>
+    <button class="secondary" id="btnReset">デフォルト</button>
+    <button class="secondary" id="btnDownloadHTML" title="このシミュレータのスタンドアロンHTMLコードをダウンロードしてローカルでオフライン実行できます">HTMLコード保存</button>
+    <button class="secondary" id="btnExportCSV">CSV出力</button>
+    <button class="secondary" id="btnExportPNG">図13 PNG保存</button>
+    <button id="btnExportPDF">図13 PDF保存 (論文用)</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="section">
+      <div class="section-title">
+        <span>パラメータ履歴 (自動保存)</span>
+        <div style="display:flex;gap:4px;">
+          <button class="outline mini-btn" id="btnSaveHistory">今すぐ保存</button>
+          <button class="outline mini-btn" id="btnClearHistory">全消去</button>
+        </div>
+      </div>
+      <div class="hint" style="margin-top:0;">最後の入力値は自動保持されます。履歴クリックで復元できます。</div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">動作条件・制御</div>
+      <div class="param-grid">
+        <div class="param-row">
+          <label>周波数 f_sw [kHz]</label>
+          <input type="number" id="f_sw" step="any" min="0.1" value="85.0">
+        </div>
+        <div class="param-row">
+          <label>最大奇数高調波 N</label>
+          <input type="number" id="max_harmonic" step="2" min="1" max="49" value="21">
+        </div>
+        <div class="param-row">
+          <label>一次直流電圧 E_p [V]</label>
+          <input type="number" id="E_p" step="10" value="350">
+        </div>
+        <div class="param-row">
+          <label>二次直流電圧 E_s [V]</label>
+          <input type="number" id="E_s" step="10" value="350">
+        </div>
+        <div class="param-row">
+          <label>結合係数 k_min</label>
+          <input type="number" id="k_min" step="0.01" min="0.005" max="0.5" value="0.01">
+        </div>
+        <div class="param-row">
+          <label>結合係数 k_max</label>
+          <input type="number" id="k_max" step="0.01" min="0.05" max="0.9" value="0.20">
+        </div>
+        <div class="param-row full">
+          <label>GNSS 固定位相 θ_GNSS [deg] <span id="lbl_gnss">-90.0°</span></label>
+          <input type="range" id="theta_gnss_deg" min="-150" max="-30" step="0.5" value="-90">
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>Double-Sided LCC 定数</span>
+        <button class="outline mini-btn" id="btnAutoTune">共振C自動計算</button>
+      </div>
+      <div class="param-grid">
+        <div class="param-row">
+          <label>L_pt [μH]</label>
+          <input type="number" id="L_pt" step="any" min="0.001" value="189">
+        </div>
+        <div class="param-row">
+          <label>L_st [μH]</label>
+          <input type="number" id="L_st" step="any" min="0.001" value="82">
+        </div>
+        <div class="param-row">
+          <label>L_pc [μH]</label>
+          <input type="number" id="L_pc" step="any" min="0.001" value="41.2">
+        </div>
+        <div class="param-row">
+          <label>L_sc [μH]</label>
+          <input type="number" id="L_sc" step="any" min="0.001" value="41.2">
+        </div>
+        <div class="param-row">
+          <label>C_pc [nF]</label>
+          <input type="number" id="C_pc" step="any" min="0.0001" value="85.1">
+        </div>
+        <div class="param-row">
+          <label>C_sc [nF]</label>
+          <input type="number" id="C_sc" step="any" min="0.0001" value="85.1">
+        </div>
+        <div class="param-row">
+          <label>C_pt [nF]</label>
+          <input type="number" id="C_pt" step="any" min="0.0001" value="23.7">
+        </div>
+        <div class="param-row">
+          <label>C_st [nF]</label>
+          <input type="number" id="C_st" step="any" min="0.0001" value="98.0">
+        </div>
+        <div class="param-row full">
+          <label>二次直列C_st 離調率 (ZVS) <span id="lbl_detune">+14.0%</span></label>
+          <input type="range" id="detune_cst" min="-20" max="20" step="0.2" value="14.0">
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>CT・位相検出フィルタ</span>
+        <button class="outline mini-btn" id="btnAutoFilter">フィルタ自動設計</button>
+      </div>
+      <div class="param-grid">
+        <div class="param-row">
+          <label>CT巻数比 N_0</label>
+          <input type="number" id="N_0" step="any" min="1" value="210">
+        </div>
+        <div class="param-row">
+          <label>CT二次 L_m [mH] (0=理想)</label>
+          <input type="number" id="L_m" step="any" min="0" value="3.0">
+        </div>
+        <div class="param-row">
+          <label>CT直列抵抗 r_w [Ω]</label>
+          <input type="number" id="r_w" step="any" min="0" value="24.8">
+        </div>
+        <div class="param-row">
+          <label>シャント R_sh [Ω]</label>
+          <input type="number" id="R_sh" step="any" min="0.1" value="22">
+        </div>
+        <div class="param-row">
+          <label>ダンピング R_d [Ω]</label>
+          <input type="number" id="R_d" step="any" min="0" value="3.3">
+        </div>
+        <div class="param-row">
+          <label>フィルタ L_f [μH]</label>
+          <input type="number" id="L_f" step="any" min="0.0001" value="33">
+        </div>
+        <div class="param-row">
+          <label>フィルタ C_f [nF]</label>
+          <input type="number" id="C_f" step="any" min="0.0001" value="100">
+        </div>
+        <div class="param-row">
+          <label>遅延 t_delay [ns]</label>
+          <input type="number" id="t_delay" step="any" value="0">
+        </div>
+        <div class="param-row full">
+          <label>DSP位相進み補償 [deg] <span id="lbl_dsp">90.0°</span></label>
+          <input type="range" id="dsp_comp_deg" min="-30" max="120" step="0.5" value="90">
+        </div>
+      </div>
+      <div class="hint" id="filterSummary">f_c = -- kHz, ∠H(f_sw) = -- deg</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">内部抵抗・ESR [Ω]</div>
+      <div class="param-grid">
+        <div class="param-row">
+          <label>r_pt (一次コイル)</label>
+          <input type="number" id="r_pt" step="0.01" value="0.10">
+        </div>
+        <div class="param-row">
+          <label>r_st (二次コイル)</label>
+          <input type="number" id="r_st" step="0.01" value="0.10">
+        </div>
+        <div class="param-row">
+          <label>r_pc (一次補償L)</label>
+          <input type="number" id="r_pc" step="0.01" value="0.05">
+        </div>
+        <div class="param-row">
+          <label>r_sc (二次補償L)</label>
+          <input type="number" id="r_sc" step="0.01" value="0.05">
+        </div>
+        <div class="param-row">
+          <label>r_C (コンデンサESR)</label>
+          <input type="number" id="r_C" step="0.005" value="0.015">
+        </div>
+        <div class="param-row">
+          <label>r_on (2×Rds_on)</label>
+          <input type="number" id="r_on" step="0.01" value="0.03">
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="tabs">
+      <div class="tab-buttons">
+        <button class="tab-btn active" data-tab="sweep">k スイープ比較 (図13)</button>
+        <button class="tab-btn" data-tab="waveforms">時間領域波形 (各部)</button>
+        <button class="tab-btn" data-tab="schematic">回路図 (DS-LCC + CT)</button>
+        <button class="tab-btn" data-tab="bode">CTフィルタ周波数特性</button>
+      </div>
+      <div class="status-pills">
+        <span class="pill" id="pillCrit">k_crit: --</span>
+        <span class="pill" id="pillFc">f_c: -- kHz</span>
+        <span class="pill" id="pillPhase">∠H(f_sw): --°</span>
+        <span class="pill" id="pillCtErr">CT位相誤差: --°</span>
+        <span class="pill" id="pillTime">計算: -- ms</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- Tab 1: Figure 13 Sweep -->
+      <div class="tab-panel active" id="tab-sweep">
+        <div class="k-bar" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:13px;">Figure 13 (Paper-Ready Vector PDF)</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="outline mini-btn" id="btnExportPDF_a">PDF (a) DPF</button>
+            <button class="outline mini-btn" id="btnExportPDF_b">PDF (b) P_tr</button>
+            <button class="outline mini-btn" id="btnExportPDF_c">PDF (c) η</button>
+            <button class="mini-btn" id="btnExportPDF_all">PDF (a+b+c 結合)</button>
+          </div>
+        </div>
+        <div class="plot-stack">
+          <div class="plot-card"><canvas id="cvDPF" width="920" height="255"></canvas></div>
+          <div class="plot-card"><canvas id="cvPower" width="920" height="255"></canvas></div>
+          <div class="plot-card"><canvas id="cvEff" width="920" height="255"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Time-domain Waveforms -->
+      <div class="tab-panel" id="tab-waveforms">
+        <div class="k-bar">
+          <strong style="font-size:13px;">確認する結合係数 k:</strong>
+          <input type="range" id="waveK" min="0.03" max="0.30" step="0.005" value="0.15">
+          <span id="lblWaveK" style="font-family:Consolas,monospace;font-weight:700;min-width:56px;">k = 0.150</span>
+          <span id="lblSyncBadge" style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:#dcfce7;color:#166534;">同期正常</span>
+          <button class="outline mini-btn" id="btnExportWavePNG">各部波形PNG保存</button>
+        </div>
+        <div class="metrics-grid" id="waveMetrics"></div>
+        <table class="stress-table" id="stressTable"></table>
+        <table class="stress-table" id="smdStressTable"></table>
+        <div class="plot-stack">
+          <div class="plot-card"><canvas id="cvWaveGNSS" width="920" height="250"></canvas></div>
+          <div class="plot-card"><canvas id="cvWaveDPF1" width="920" height="250"></canvas></div>
+          <div class="plot-card"><canvas id="cvWaveFilt" width="920" height="250"></canvas></div>
+          <div class="plot-card"><canvas id="cvWaveCT" width="920" height="260"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Circuit Schematic -->
+      <div class="tab-panel" id="tab-schematic">
+        <div class="k-bar" style="justify-content:space-between;">
+          <div>
+            <strong style="font-size:13px;">Double-Sided LCC + CT 位相検出・二次側同期整流 回路図</strong>
+            <span style="font-size:11px;color:var(--muted);margin-left:8px;">左パネルの定数・波形タブの結合係数 k の計算値がリアルタイム反映されます</span>
+          </div>
+          <button class="outline mini-btn" id="btnExportSVG">回路図SVG保存</button>
+        </div>
+        <div class="plot-stack">
+          <div class="plot-card" style="padding:12px;">
+            <svg id="circuitSVG" viewBox="0 0 1120 560" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;background:#ffffff;"></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: CT Filter Bode Plot -->
+      <div class="tab-panel" id="tab-bode">
+        <div class="plot-stack">
+          <div class="plot-card"><canvas id="cvBodeMag" width="920" height="280"></canvas></div>
+          <div class="plot-card"><canvas id="cvBodePhase" width="920" height="280"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ============================================================================
+// Complex arithmetic helpers
+// ============================================================================
+function cAdd(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
+function cSub(a, b) { return [a[0] - b[0], a[1] - b[1]]; }
+function cMul(a, b) { return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }
+function cDiv(a, b) {
+  const d = b[0] * b[0] + b[1] * b[1];
+  return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d];
+}
+function cConj(a) { return [a[0], -a[1]]; }
+function cAbs(a) { return Math.hypot(a[0], a[1]); }
+function cArg(a) { return Math.atan2(a[1], a[0]); }
+function cExp(theta) { return [Math.cos(theta), Math.sin(theta)]; }
+
+// 4x4 Complex linear system solver (Gaussian elimination with partial pivoting)
+function solve4x4(A, b) {
+  const n = 4;
+  const M = A.map((row, i) => [...row.map(c => [c[0], c[1]]), [b[i][0], b[i][1]]]);
+  for (let col = 0; col < n; col++) {
+    let piv = col, maxAbs = cAbs(M[col][col]);
+    for (let r = col + 1; r < n; r++) {
+      const a = cAbs(M[r][col]);
+      if (a > maxAbs) { maxAbs = a; piv = r; }
+    }
+    if (piv !== col) { const tmp = M[col]; M[col] = M[piv]; M[piv] = tmp; }
+    const diag = M[col][col];
+    for (let r = col + 1; r < n; r++) {
+      const factor = cDiv(M[r][col], diag);
+      for (let c = col; c <= n; c++) {
+        M[r][c] = cSub(M[r][c], cMul(factor, M[col][c]));
+      }
+    }
+  }
+  const x = new Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    let sum = M[i][n];
+    for (let j = i + 1; j < n; j++) sum = cSub(sum, cMul(M[i][j], x[j]));
+    x[i] = cDiv(sum, M[i][i]);
+  }
+  return x;
+}
+
+// ============================================================================
+// Physics Engine (matches dslcc_sim/simulator.py identically)
+// ============================================================================
+function filterTransfer(w, p) {
+  const Z_filt = [p.R_d, w * p.L_f - 1.0 / (w * p.C_f)];
+  if (p.L_m && p.L_m > 0) {
+    const Z_sh_filt = cDiv(cMul([p.R_sh, 0.0], Z_filt), cAdd([p.R_sh, 0.0], Z_filt));
+    const Z_sec = cAdd([p.r_w || 0.0, 0.0], Z_sh_filt);
+    const Z_Lm = [0.0, w * p.L_m];
+    const I_sec_ratio = cDiv(Z_Lm, cAdd(Z_Lm, Z_sec));
+    const V_sh_per_Is = cMul(cMul(I_sec_ratio, Z_sh_filt), [1.0 / p.N_0, 0.0]);
+    const H_div = cDiv([0.0, -1.0 / (w * p.C_f)], Z_filt);
+    return cMul(V_sh_per_Is, H_div);
+  }
+  const denom = [1.0 - w * w * p.L_f * p.C_f, w * (p.R_sh + p.R_d) * p.C_f];
+  return cDiv([p.R_sh / p.N_0, 0.0], denom);
+}
+
+function solveHarmonic(n, k, theta_s, p) {
+  const w = n * 2.0 * Math.PI * p.f_sw;
+  const M = k * Math.sqrt(p.L_pt * p.L_st);
+
+  const Z_Cpc = [p.r_C, -1.0 / (w * p.C_pc)];
+  const Z_Cpt = [p.r_C, -1.0 / (w * p.C_pt)];
+  const Z_Csc = [p.r_C, -1.0 / (w * p.C_sc)];
+  const Z_Cst = [p.r_C, -1.0 / (w * p.C_st)];
+
+  const Z_Lpc = [p.r_pc + p.r_on, w * p.L_pc];
+  const Z_Lpt = [p.r_pt, w * p.L_pt];
+  const Z_Lst = [p.r_st, w * p.L_st];
+  const Z_Lsc = [p.r_sc + p.r_on, w * p.L_sc];
+  const Z_M = [0.0, w * M];
+  const nZ_M = [0.0, -w * M];
+  const nZ_Cpc = [-Z_Cpc[0], -Z_Cpc[1]];
+  const nZ_Csc = [-Z_Csc[0], -Z_Csc[1]];
+  const Z0 = [0.0, 0.0];
+
+  const Z = [
+    [cAdd(Z_Lpc, Z_Cpc), nZ_Cpc, Z0, Z0],
+    [nZ_Cpc, cAdd(cAdd(Z_Cpc, Z_Cpt), Z_Lpt), nZ_M, Z0],
+    [Z0, nZ_M, cAdd(cAdd(Z_Lst, Z_Cst), Z_Csc), nZ_Csc],
+    [Z0, Z0, nZ_Csc, cAdd(Z_Csc, Z_Lsc)],
+  ];
+
+  const V_p = [0.0, -4.0 * p.E_p / (n * Math.PI)];
+  const V_s0 = [0.0, -4.0 * p.E_s / (n * Math.PI)];
+  const V_s = cMul(V_s0, cExp(n * theta_s));
+
+  const rhs = [V_p, Z0, Z0, [-V_s[0], -V_s[1]]];
+  const [I_p, I_pt, I_st, I_s] = solve4x4(Z, rhs);
+  return { V_p, V_s, I_p, I_pt, I_st, I_s };
+}
+
+function wrapPi(a) {
+  let x = (a + Math.PI) % (2.0 * Math.PI);
+  if (x < 0) x += 2.0 * Math.PI;
+  return x - Math.PI;
+}
+
+function evaluateOperatingPoint(k, theta_s, p) {
+  const w0 = 2.0 * Math.PI * p.f_sw;
+  let P_in = 0.0, P_tr = 0.0;
+  let V_s1 = [0, 0], I_s1 = [0, 0], Vf1 = [0, 0];
+  let isHarmSq = 0.0, vfHarmSq = 0.0;
+  const vfHarms = [];
+
+  for (let n = 1; n <= p.max_harmonic; n += 2) {
+    const r = solveHarmonic(n, k, theta_s, p);
+    const H = filterTransfer(n * w0, p);
+    const Vf_n = cMul(H, r.I_s);
+    vfHarms.push({ n, Vf_n });
+
+    P_in += 0.5 * cMul(r.V_p, cConj(r.I_p))[0];
+    P_tr += 0.5 * cMul(r.V_s, cConj(r.I_s))[0];
+    if (n === 1) {
+      V_s1 = r.V_s;
+      I_s1 = r.I_s;
+      Vf1 = Vf_n;
+    } else {
+      const aIs = cAbs(r.I_s);
+      const aVf = cAbs(Vf_n);
+      isHarmSq += aIs * aIs;
+      vfHarmSq += aVf * aVf;
+    }
+  }
+
+  // Count zero-crossings of v_f(t) over one switching cycle (normal = 2)
+  const nSamp = 360;
+  let prev = 0.0, zcCount = 0;
+  for (let i = 0; i <= nSamp; i++) {
+    const wt = (2.0 * Math.PI * (i % nSamp)) / nSamp;
+    let val = 0.0;
+    for (const h of vfHarms) val += cMul(h.Vf_n, cExp(h.n * wt))[0];
+    if (i > 0 && ((prev < 0 && val >= 0) || (prev >= 0 && val < 0))) zcCount++;
+    prev = val;
+  }
+
+  const thd_is_pct = (Math.sqrt(isHarmSq) / Math.max(cAbs(I_s1), 1e-12)) * 100.0;
+  const thd_vf_pct = (Math.sqrt(vfHarmSq) / Math.max(cAbs(Vf1), 1e-12)) * 100.0;
+
+  const phi_s1 = wrapPi(cArg(V_s1) - cArg(I_s1));
+  const dpf = Math.cos(phi_s1);
+  const eff = (P_in > 1e-6 && P_tr > 0) ? (P_tr / P_in * 100.0) : 0.0;
+
+  // Sync-failure criteria: multiple zero-crossing (N_zc > 2) only
+  const failMultiZC = zcCount > 2;
+  const sync_ok = !failMultiZC;
+  const fail_reason = failMultiZC ? `Multiple ZC (N_zc=${zcCount})` : 'OK';
+
+  return {
+    k,
+    theta_s,
+    theta_s_deg: theta_s * 180 / Math.PI,
+    dpf,
+    phi_s1_deg: phi_s1 * 180 / Math.PI,
+    P_in_kW: P_in / 1e3,
+    P_tr_kW: P_tr / 1e3,
+    eff_pct: eff,
+    I_s1_rms: cAbs(I_s1) / Math.SQRT2,
+    thd_is_pct,
+    thd_vf_pct,
+    zc_count: zcCount,
+    multi_zc: failMultiZC,
+    sync_ok,
+    fail_reason,
+  };
+}
+
+function solveThetaDPF1(k, p) {
+  const r0 = solveHarmonic(1, k, 0.0, p);
+  const r90 = solveHarmonic(1, k, Math.PI / 2.0, p);
+  const A = cDiv(cSub(r90.I_s, r0.I_s), [-1.0, 1.0]);
+  const I_sc1 = cSub(r0.I_s, A);
+  const V0c = cConj(r0.V_s);
+  const C = cMul(I_sc1, V0c);
+  const B = cMul(A, V0c);
+  const magC = Math.max(cAbs(C), 1e-12);
+  const alpha = cArg(C);
+  const ratio = Math.max(-1.0, Math.min(1.0, -B[1] / magC));
+  return wrapPi(alpha - Math.asin(ratio));
+}
+
+function vfAtSwitchInstant(k, theta_s, p) {
+  const w0 = 2.0 * Math.PI * p.f_sw;
+  const wt_zc = -theta_s - w0 * p.t_delay + p.dsp_comp_deg * Math.PI / 180.0;
+  let vf = 0.0, dvf = 0.0;
+  for (let n = 1; n <= p.max_harmonic; n += 2) {
+    const r = solveHarmonic(n, k, theta_s, p);
+    const H = filterTransfer(n * w0, p);
+    const Vf_n = cMul(H, r.I_s);
+    const term = cMul(Vf_n, cExp(n * wt_zc));
+    vf += term[0];
+    dvf += -n * term[1];
+  }
+  return [vf, dvf];
+}
+
+function solveThetaWithFilter(k, p, theta_init) {
+  const Ngrid = 57;
+  const span = 85.0 * Math.PI / 180.0;
+  const grid = [], vals = [];
+  for (let i = 0; i < Ngrid; i++) {
+    const th = theta_init - span + (2.0 * span * i) / (Ngrid - 1);
+    grid.push(th);
+    vals.push(vfAtSwitchInstant(k, th, p));
+  }
+  let bracket = null, bestDist = 1e9;
+  for (let i = 0; i < Ngrid - 1; i++) {
+    const [v1, dv1] = vals[i];
+    const [v2, dv2] = vals[i + 1];
+    if (((v1 >= 0 && v2 <= 0) || (v1 <= 0 && v2 >= 0)) && (dv1 > 0 || dv2 > 0)) {
+      const mid = 0.5 * (grid[i] + grid[i + 1]);
+      const [, dvm] = vfAtSwitchInstant(k, mid, p);
+      if (dvm > 0 && Math.abs(mid - theta_init) < bestDist) {
+        bestDist = Math.abs(mid - theta_init);
+        bracket = [grid[i], grid[i + 1], v1, v2];
+      }
+    }
+  }
+  if (!bracket) {
+    const w0 = 2.0 * Math.PI * p.f_sw;
+    const phi_f = cArg(filterTransfer(w0, p));
+    return wrapPi(theta_init + phi_f + p.dsp_comp_deg * Math.PI / 180.0 - w0 * p.t_delay);
+  }
+  let [a, b, fa, fb] = bracket;
+  for (let iter = 0; iter < 32; iter++) {
+    const m = 0.5 * (a + b);
+    const [fm] = vfAtSwitchInstant(k, m, p);
+    if (Math.abs(fm) < 1e-10 || Math.abs(b - a) < 1e-8) return wrapPi(m);
+    if ((fa > 0 && fm > 0) || (fa < 0 && fm < 0)) { a = m; fa = fm; }
+    else { b = m; fb = fm; }
+  }
+  return wrapPi(0.5 * (a + b));
+}
+
+function runKSweep(p) {
+  const nPts = 45;
+  const thGnss = p.theta_gnss_deg * Math.PI / 180.0;
+  const gnss = [], dpf1 = [], dpf1_filter = [];
+  for (let i = 0; i < nPts; i++) {
+    const k = p.k_min + (p.k_max - p.k_min) * i / (nPts - 1);
+    gnss.push(evaluateOperatingPoint(k, thGnss, p));
+    const thD = solveThetaDPF1(k, p);
+    dpf1.push(evaluateOperatingPoint(k, thD, p));
+    const thF = solveThetaWithFilter(k, p, thD);
+    dpf1_filter.push(evaluateOperatingPoint(k, thF, p));
+  }
+  return { gnss, dpf1, dpf1_filter };
+}
+
+function computeWaveforms(k, theta_s, p, nPts = 360) {
+  const w0 = 2.0 * Math.PI * p.f_sw;
+  const deg = [];
+  const v_p = [], i_p = [], i_pt = [];
+  const v_s = [], i_s = [], i_st = [];
+  const v_Cpc = [], v_Cpt = [], v_Csc = [], v_Cst = [];
+  const v_sh = [], v_f = [], i_Rsh = [], i_f = [], comp = [], gate_s1 = [];
+
+  const harms = [];
+  for (let n = 1; n <= p.max_harmonic; n += 2) {
+    const w = n * w0;
+    const r = solveHarmonic(n, k, theta_s, p);
+    const Z_Cpc = [p.r_C, -1.0 / (w * p.C_pc)];
+    const Z_Cpt = [p.r_C, -1.0 / (w * p.C_pt)];
+    const Z_Csc = [p.r_C, -1.0 / (w * p.C_sc)];
+    const Z_Cst = [p.r_C, -1.0 / (w * p.C_st)];
+
+    const V_Cpc = cMul(Z_Cpc, cSub(r.I_p, r.I_pt));
+    const V_Cpt = cMul(Z_Cpt, r.I_pt);
+    const V_Cst = cMul(Z_Cst, r.I_st);
+    const V_Csc = cMul(Z_Csc, cSub(r.I_st, r.I_s));
+
+    // Exact CT shunt node voltage (including CT L_m, r_w & RLC filter loading) and branch currents
+    const Z_filt = [p.R_d, w * p.L_f - 1.0 / (w * p.C_f)];
+    const Z_sh_par = cDiv(cMul([p.R_sh, 0.0], Z_filt), cAdd([p.R_sh, 0.0], Z_filt));
+    let I_sec_ratio = [1.0, 0.0];
+    if (p.L_m && p.L_m > 0) {
+      const Z_sec = cAdd([p.r_w || 0.0, 0.0], Z_sh_par);
+      const Z_Lm = [0.0, w * p.L_m];
+      I_sec_ratio = cDiv(Z_Lm, cAdd(Z_Lm, Z_sec));
+    }
+    const V_sh = cMul(cMul(I_sec_ratio, Z_sh_par), [r.I_s[0] / p.N_0, r.I_s[1] / p.N_0]);
+    const I_Rsh = [V_sh[0] / p.R_sh, V_sh[1] / p.R_sh];
+    const I_f = cDiv(V_sh, Z_filt);
+    const H = filterTransfer(w, p);
+    const V_f = cMul(H, r.I_s);
+
+    harms.push({
+      n,
+      I_p: r.I_p, I_pt: r.I_pt, I_st: r.I_st, I_s: r.I_s,
+      V_Cpc, V_Cpt, V_Csc, V_Cst, V_sh, V_f, I_Rsh, I_f,
+    });
+  }
+
+  for (let i = 0; i < nPts; i++) {
+    const wt = (2.0 * Math.PI * i) / nPts;
+    deg.push(wt * 180 / Math.PI);
+    let ip = 0, ipt = 0, ist = 0, isv = 0;
+    let vcpc = 0, vcpt = 0, vcsc = 0, vcst = 0;
+    let vsh = 0, vf = 0, irsh = 0, iflt = 0;
+
+    for (const h of harms) {
+      const ej = cExp(h.n * wt);
+      ip   += cMul(h.I_p, ej)[0];
+      ipt  += cMul(h.I_pt, ej)[0];
+      ist  += cMul(h.I_st, ej)[0];
+      isv  += cMul(h.I_s, ej)[0];
+      vcpc += cMul(h.V_Cpc, ej)[0];
+      vcpt += cMul(h.V_Cpt, ej)[0];
+      vcsc += cMul(h.V_Csc, ej)[0];
+      vcst += cMul(h.V_Cst, ej)[0];
+      vsh  += cMul(h.V_sh, ej)[0];
+      vf   += cMul(h.V_f, ej)[0];
+      irsh += cMul(h.I_Rsh, ej)[0];
+      iflt += cMul(h.I_f, ej)[0];
+    }
+
+    const vpSq = Math.sin(wt) >= 0 ? p.E_p : -p.E_p;
+    const vsHigh = Math.sin(wt + theta_s) >= 0;
+    v_p.push(vpSq);
+    i_p.push(ip);
+    i_pt.push(ipt);
+    v_s.push(vsHigh ? p.E_s : -p.E_s);
+    i_s.push(isv);
+    i_st.push(ist);
+    v_Cpc.push(vcpc);
+    v_Cpt.push(vcpt);
+    v_Csc.push(vcsc);
+    v_Cst.push(vcst);
+    v_sh.push(vsh);
+    v_f.push(vf);
+    i_Rsh.push(irsh);
+    i_f.push(iflt);
+    comp.push(vf >= 0 ? 1 : 0);
+    gate_s1.push(vsHigh ? 1 : 0);
+  }
+  return { deg, v_p, i_p, i_pt, v_s, i_s, i_st, v_Cpc, v_Cpt, v_Csc, v_Cst, v_sh, v_f, i_Rsh, i_f, comp, gate_s1 };
+}
+
+function rmsPeak(arr) {
+  let sq = 0, pk = 0;
+  for (const v of arr) {
+    sq += v * v;
+    const a = Math.abs(v);
+    if (a > pk) pk = a;
+  }
+  return { rms: Math.sqrt(sq / arr.length), pk };
+}
+
+// Helper: find best vertical center yNorm in [0, 1] (0=bottom yMin, 1=top yMax) for a text box
+// of normalized height boxHNorm over horizontal data span [xStart, xEnd], guaranteeing maximum
+// clearance from ALL curve segments (linearly interpolated) and the legend box.
+function findClearYNorm(series, xMin, xMax, yMin, yMax, xStart, xEnd, legendPos, boxHNorm = 0.14) {
+  const halfH = Math.min(0.42, Math.max(0.05, boxHNorm * 0.5));
+  const tMin = halfH + 0.03;
+  const tMax = 1.0 - halfH - 0.03;
+  if (tMin >= tMax) return 0.5;
+
+  // Sample all curves densely (including linear interpolation across segments) within [xStart, xEnd]
+  const ySamples = [];
+  const xPad = (xMax - xMin) * 0.015;
+  const xa = xStart - xPad, xb = xEnd + xPad;
+  for (const s of series) {
+    for (let i = 0; i < s.x.length; i++) {
+      const xv = s.x[i], yv = s.y[i];
+      if (Number.isFinite(yv) && xv >= xa && xv <= xb) {
+        ySamples.push((yv - yMin) / Math.max(1e-9, yMax - yMin));
+      }
+      if (i > 0 && Number.isFinite(s.y[i - 1]) && Number.isFinite(yv)) {
+        const x0 = s.x[i - 1], y0 = s.y[i - 1];
+        if (Math.max(x0, xv) >= xa && Math.min(x0, xv) <= xb && xv !== x0) {
+          for (let f = 0.25; f < 1.0; f += 0.25) {
+            const xi = x0 + (xv - x0) * f;
+            if (xi >= xa && xi <= xb) {
+              const yi = y0 + (yv - y0) * f;
+              ySamples.push((yi - yMin) / Math.max(1e-9, yMax - yMin));
+            }
+          }
+        }
+      }
+    }
+  }
+
+  let bestT = 0.72, bestScore = -1e9;
+  const steps = 40;
+  for (let k = 0; k <= steps; k++) {
+    const t = tMin + (tMax - tMin) * (k / steps);
+    const boxBot = t - halfH, boxTop = t + halfH;
+
+    // Distance from [boxBot, boxTop] to every curve sample (negative if overlapping!)
+    let minClear = Math.min(boxBot, 1.0 - boxTop);
+    for (const yn of ySamples) {
+      let d;
+      if (yn < boxBot) d = boxBot - yn;
+      else if (yn > boxTop) d = yn - boxTop;
+      else d = -Math.min(yn - boxBot, boxTop - yn) - 0.02; // strictly penalize any overlap
+      if (d < minClear) minClear = d;
+    }
+
+    // Avoid legend box region
+    const xMidNorm = ((0.5 * (xStart + xEnd)) - xMin) / Math.max(1e-9, xMax - xMin);
+    if (legendPos === 'bottom-right' && xMidNorm > 0.50 && boxBot < 0.38) minClear = Math.min(minClear, -0.5);
+    if (legendPos === 'top-left' && xMidNorm < 0.50 && boxTop > 0.62) minClear = Math.min(minClear, -0.5);
+    if (legendPos === 'top-right' && xMidNorm > 0.50 && boxTop > 0.62) minClear = Math.min(minClear, -0.5);
+
+    if (minClear > bestScore) { bestScore = minClear; bestT = t; }
+  }
+  return bestT;
+}
+
+// Wrap "Multiple zero-crossing" into 1, 2, or 3 horizontal lines that strictly fit within maxW
+function wrapMultipleZC(maxW, baseSize, measureFn) {
+  const layouts = [
+    ['Multiple zero-crossing'],
+    ['Multiple', 'zero-crossing'],
+    ['Multiple', 'zero-', 'crossing'],
+  ];
+  for (const lines of layouts) {
+    const maxLineW = Math.max(...lines.map(l => measureFn(l, baseSize)));
+    if (maxLineW <= maxW) return { lines, fontSize: baseSize };
+  }
+  // Still narrower than 3-line layout -> shrink font proportionally to fit strictly inside red zone
+  const lines = layouts[2];
+  const maxLineW = Math.max(...lines.map(l => measureFn(l, baseSize)));
+  const scale = Math.max(0.55, maxW / Math.max(1, maxLineW));
+  return { lines, fontSize: baseSize * scale };
+}
+
+// ============================================================================
+// Matplotlib-style Canvas Plotter
+// ============================================================================
+function drawLineChart(canvas, opts) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  const hasTitle = Boolean(opts.title);
+  const hasXLabel = Boolean(opts.xLabel);
+  const hasSubLabel = Boolean(opts.subLabel);
+  const pad = {
+    left: 72,
+    right: 24,
+    top: hasTitle ? 34 : 12,
+    bottom: hasXLabel && hasSubLabel ? 56 : (hasXLabel || hasSubLabel ? 40 : 28),
+  };
+  const pw = W - pad.left - pad.right;
+  const ph = H - pad.top - pad.bottom;
+
+  let xMin = opts.xMin, xMax = opts.xMax;
+  let yMin = opts.yMin, yMax = opts.yMax;
+  if (yMin == null || yMax == null) {
+    let mn = Infinity, mx = -Infinity;
+    for (const s of opts.series) {
+      for (const v of s.y) {
+        if (Number.isFinite(v)) { if (v < mn) mn = v; if (v > mx) mx = v; }
+      }
+    }
+    if (!Number.isFinite(mn)) { mn = 0; mx = 1; }
+    const span = Math.max(mx - mn, 1e-4);
+    if (yMin == null) yMin = mn - span * 0.08;
+    if (yMax == null) yMax = mx + span * 0.08;
+  }
+
+  const xMap = x => pad.left + ((x - xMin) / (xMax - xMin)) * pw;
+  const yMap = y => pad.top + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+  const fontFam = opts.paperFont ? '"Times New Roman", Times, Georgia, serif' : '"Segoe UI", sans-serif';
+
+  // Grid & ticks
+  ctx.strokeStyle = '#d1d5db';
+  ctx.lineWidth = 1;
+  ctx.font = `12.5px ${fontFam}`;
+  ctx.fillStyle = '#111827';
+
+  const nXTicks = opts.nXTicks || 6;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let i = 0; i <= nXTicks; i++) {
+    const xv = xMin + (xMax - xMin) * i / nXTicks;
+    const xp = xMap(xv);
+    ctx.beginPath(); ctx.moveTo(xp, pad.top); ctx.lineTo(xp, pad.top + ph); ctx.stroke();
+    const label = opts.xFmt ? opts.xFmt(xv) : xv.toFixed(2);
+    ctx.fillText(label, xp, pad.top + ph + 6);
+  }
+
+  const nYTicks = opts.nYTicks || 5;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i <= nYTicks; i++) {
+    const yv = yMin + (yMax - yMin) * i / nYTicks;
+    const yp = yMap(yv);
+    ctx.beginPath(); ctx.moveTo(pad.left, yp); ctx.lineTo(pad.left + pw, yp); ctx.stroke();
+    const label = opts.yFmt ? opts.yFmt(yv) : yv.toFixed(2);
+    ctx.fillText(label, pad.left - 8, yp);
+  }
+
+  // Optional shaded regions (e.g. Multiple zero-crossing zone — text strictly INSIDE red region)
+  if (opts.shadeRegions) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pad.left, pad.top, pw, ph);
+    ctx.clip();
+    for (const sr of opts.shadeRegions) {
+      const rx1 = Math.max(xMin, sr.x1), rx2 = Math.min(xMax, sr.x2);
+      const x1 = xMap(rx1);
+      const x2 = xMap(rx2);
+      const wRed = x2 - x1;
+      if (wRed > 1) {
+        ctx.fillStyle = sr.color || 'rgba(168, 56, 59, 0.11)';
+        ctx.fillRect(x1, pad.top, wRed, ph);
+
+        if (sr.label && wRed >= 18) {
+          const col = '#8F2D30';
+          const measureCanvas = (txt, sz) => {
+            ctx.font = `${sz}px ${fontFam}`;
+            return ctx.measureText(txt).width;
+          };
+          const { lines, fontSize } = wrapMultipleZC(wRed - 6, 11.5, measureCanvas);
+          const lineH = fontSize * 1.22;
+          const blockH = lines.length * lineH + 4;
+          const yNorm = findClearYNorm(opts.series, xMin, xMax, yMin, yMax, rx1, rx2, opts.legendPos || 'bottom-right', blockH / ph);
+          const cx = (x1 + x2) / 2;
+          const cy = pad.top + ph * (1.0 - yNorm);
+          const yTop = cy - ((lines.length - 1) * lineH) / 2;
+
+          ctx.fillStyle = col;
+          ctx.font = `${fontSize.toFixed(1)}px ${fontFam}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          lines.forEach((line, li) => ctx.fillText(line, cx, yTop + li * lineH));
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // Optional horizontal markers
+  if (opts.hMarkers) {
+    for (const hm of opts.hMarkers) {
+      if (hm.y >= yMin && hm.y <= yMax) {
+        const yp = yMap(hm.y);
+        ctx.save();
+        ctx.strokeStyle = hm.color || '#A8383B';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.left, yp); ctx.lineTo(pad.left + pw, yp); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = hm.color || '#A8383B';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.font = `11.5px ${fontFam}`;
+        ctx.fillText(hm.label, pad.left + pw - 6, yp - 3);
+      }
+    }
+  }
+
+  // Optional vertical markers (k_crit with leader arrow placed in curve-free open space)
+  if (opts.vMarkers) {
+    for (const vm of opts.vMarkers) {
+      if (vm.x >= xMin && vm.x <= xMax) {
+        const xp = xMap(vm.x);
+        const col = vm.color || '#A8383B';
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(xp, pad.top); ctx.lineTo(xp, pad.top + ph); ctx.stroke();
+        ctx.restore();
+
+        if (vm.isKCrit) {
+          ctx.save();
+          const valStr = ` = ${vm.x.toFixed(3)}`;
+          ctx.font = `italic 12.5px ${fontFam}`;
+          const wk = ctx.measureText('k').width;
+          ctx.font = `9.5px ${fontFam}`;
+          const wcrit = ctx.measureText('crit').width;
+          ctx.font = `12.5px ${fontFam}`;
+          const wval = ctx.measureText(valStr).width;
+          const totW = wk + wcrit + wval;
+
+          const arrowLen = 36;
+          const lblX = Math.min(pad.left + pw - totW - 10, xp + arrowLen);
+          const xLblStart = xMin + ((lblX - pad.left) / pw) * (xMax - xMin);
+          const xLblEnd = xMin + ((lblX + totW - pad.left) / pw) * (xMax - xMin);
+          const yNorm = findClearYNorm(opts.series, xMin, xMax, yMin, yMax, xLblStart, xLblEnd, opts.legendPos || 'bottom-right', 20 / ph);
+          const yArrow = pad.top + ph * (1.0 - yNorm);
+
+          // Graceful curved arc arrow from k_crit label to vertical dashed line
+          const xStart = lblX - 4;
+          const yStart = yArrow;
+          const xEnd = xp + 1.5;
+          const dyArc = (yNorm > 0.5 ? 1 : -1) * 14;
+          const yEnd = Math.max(pad.top + 8, Math.min(pad.top + ph - 8, yStart + dyArc));
+          const cx = (xStart + xEnd) * 0.5;
+          const cy = yStart;
+
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(xStart, yStart);
+          ctx.quadraticCurveTo(cx, cy, xEnd, yEnd);
+          ctx.stroke();
+
+          // Arrowhead aligned to exact curve tangent at end point
+          const tx = xEnd - cx, ty = yEnd - cy;
+          const tLen = Math.hypot(tx, ty) || 1;
+          const ux = tx / tLen, uy = ty / tLen;
+          const aLen = 7.5, aWid = 3.2;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(xEnd, yEnd);
+          ctx.lineTo(xEnd - ux * aLen - uy * aWid, yEnd - uy * aLen + ux * aWid);
+          ctx.lineTo(xEnd - ux * aLen + uy * aWid, yEnd - uy * aLen - ux * aWid);
+          ctx.closePath();
+          ctx.fill();
+
+          // Render italic k + lowercase subscript crit + value (in clear open space)
+          ctx.fillStyle = col;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.font = `italic 12.5px ${fontFam}`;
+          ctx.fillText('k', lblX, yArrow);
+          ctx.font = `9.5px ${fontFam}`;
+          ctx.fillText('crit', lblX + wk + 0.5, yArrow + 4);
+          ctx.font = `12.5px ${fontFam}`;
+          ctx.fillText(valStr, lblX + wk + wcrit + 1, yArrow);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = col;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.font = `11.5px ${fontFam}`;
+          ctx.fillText(vm.label, xp + 4, pad.top + 4);
+        }
+      }
+    }
+  }
+
+  // Border box
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(pad.left, pad.top, pw, ph);
+
+  // Clip & draw series
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(pad.left, pad.top, pw, ph);
+  ctx.clip();
+  for (const s of opts.series) {
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width || 2.3;
+    ctx.setLineDash(s.dash || []);
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < s.x.length; i++) {
+      if (!Number.isFinite(s.y[i])) { started = false; continue; }
+      const xp = xMap(s.x[i]);
+      const yp = yMap(s.y[i]);
+      if (!started) { ctx.moveTo(xp, yp); started = true; }
+      else ctx.lineTo(xp, yp);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Title, Axis labels & Subfigure label
+  ctx.fillStyle = '#111827';
+  if (hasTitle) {
+    ctx.font = `bold 14.5px ${fontFam}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(opts.title, pad.left + pw / 2, 8);
+  }
+
+  if (hasXLabel) {
+    ctx.font = `13px ${fontFam}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(opts.xLabel, pad.left + pw / 2, pad.top + ph + 22);
+  }
+
+  if (hasSubLabel) {
+    ctx.font = `13.5px ${fontFam}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(opts.subLabel, pad.left + pw / 2, H - 3);
+  }
+
+  ctx.save();
+  ctx.translate(16, pad.top + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textBaseline = 'top';
+  if (opts.pdfYLabel === 'Efficiency_ETA') {
+    ctx.textAlign = 'left';
+    ctx.font = `13px ${fontFam}`;
+    const s1 = 'Efficiency ', s2 = 'η', s3 = ' [%]';
+    const w1 = ctx.measureText(s1).width;
+    ctx.font = `italic 13px ${fontFam}`;
+    const w2 = ctx.measureText(s2).width;
+    ctx.font = `13px ${fontFam}`;
+    const w3 = ctx.measureText(s3).width;
+    const xStart = -(w1 + w2 + w3) / 2;
+    ctx.fillText(s1, xStart, 0);
+    ctx.font = `italic 13px ${fontFam}`;
+    ctx.fillText(s2, xStart + w1, 0);
+    ctx.font = `13px ${fontFam}`;
+    ctx.fillText(s3, xStart + w1 + w2, 0);
+  } else if (opts.pdfYLabel === 'Transferred power P_tr [kW]') {
+    ctx.textAlign = 'left';
+    ctx.font = `13px ${fontFam}`;
+    const s1 = 'Transferred power ', s2 = 'P', s3 = 'tr', s4 = ' [kW]';
+    const w1 = ctx.measureText(s1).width;
+    ctx.font = `italic 13px ${fontFam}`;
+    const w2 = ctx.measureText(s2).width;
+    ctx.font = `9.5px ${fontFam}`;
+    const w3 = ctx.measureText(s3).width;
+    ctx.font = `13px ${fontFam}`;
+    const w4 = ctx.measureText(s4).width;
+    const xStart = -(w1 + w2 + w3 + w4) / 2;
+    ctx.fillText(s1, xStart, 0);
+    ctx.font = `italic 13px ${fontFam}`;
+    ctx.fillText(s2, xStart + w1, 0);
+    ctx.font = `9.5px ${fontFam}`;
+    ctx.fillText(s3, xStart + w1 + w2, 4);
+    ctx.font = `13px ${fontFam}`;
+    ctx.fillText(s4, xStart + w1 + w2 + w3, 0);
+  } else {
+    ctx.textAlign = 'center';
+    ctx.font = `13px ${fontFam}`;
+    ctx.fillText(opts.yLabel, 0, 0);
+  }
+  ctx.restore();
+
+  // Legend
+  const legPos = opts.legendPos || 'bottom-right';
+  const lh = 18;
+  const boxH = opts.series.length * lh + 10;
+  ctx.font = `12.5px ${fontFam}`;
+  let maxTW = 0;
+  for (const s of opts.series) maxTW = Math.max(maxTW, ctx.measureText(s.label).width);
+  const boxW = maxTW + 42;
+  let lx = pad.left + pw - boxW - 10;
+  let ly = pad.top + ph - boxH - 10;
+  if (legPos === 'top-left') { lx = pad.left + 10; ly = pad.top + 10; }
+  else if (legPos === 'top-right') { lx = pad.left + pw - boxW - 10; ly = pad.top + 10; }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.fillRect(lx, ly, boxW, boxH);
+  ctx.strokeRect(lx, ly, boxW, boxH);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  opts.series.forEach((s, idx) => {
+    const yy = ly + 12 + idx * lh;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash(s.dash || []);
+    ctx.beginPath(); ctx.moveTo(lx + 8, yy); ctx.lineTo(lx + 28, yy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#111827';
+    ctx.fillText(s.label, lx + 34, yy);
+  });
+}
+
+// ============================================================================
+// UI State & Event Wiring
+// ============================================================================
+const DEFAULTS = {
+  f_sw: 85.0, max_harmonic: 21,
+  E_p: 350, E_s: 350,
+  k_min: 0.01, k_max: 0.20,
+  theta_gnss_deg: -90,
+  L_pt: 189, L_st: 82, L_pc: 41.2, L_sc: 41.2,
+  C_pc: 85.1, C_sc: 85.1, C_pt: 23.7, C_st: 98.0,
+  N_0: 210, L_m: 3.0, r_w: 24.8, R_sh: 22, R_d: 3.3, L_f: 33, C_f: 100,
+  t_delay: 0, dsp_comp_deg: 90,
+  r_pt: 0.10, r_st: 0.08, r_pc: 0.05, r_sc: 0.05, r_C: 0.015, r_on: 0.03,
+};
+
+const PRESET_678M = {
+  f_sw: 6780.0, max_harmonic: 21,
+  E_p: 100, E_s: 100,
+  k_min: 0.03, k_max: 0.30,
+  theta_gnss_deg: -90,
+  L_pt: 4.0, L_st: 4.0, L_pc: 1.0, L_sc: 1.0,
+  C_pc: 0.55104, C_sc: 0.55104, C_pt: 0.18368, C_st: 0.18846,
+  N_0: 50, L_m: 0, r_w: 0, R_sh: 10, R_d: 15, L_f: 0.22, C_f: 0.20,
+  t_delay: 0, dsp_comp_deg: 0,
+  r_pt: 0.30, r_st: 0.30, r_pc: 0.10, r_sc: 0.10, r_C: 0.02, r_on: 0.05,
+};
+
+function fmtInputVal(v) {
+  if (!Number.isFinite(v) || v <= 0) return '0';
+  if (v >= 100) return v.toFixed(2);
+  if (v >= 10) return v.toFixed(3);
+  if (v >= 1) return v.toFixed(4);
+  if (v >= 0.1) return v.toFixed(5);
+  return v.toFixed(6);
+}
+function fmtFreq(hz) {
+  if (!Number.isFinite(hz)) return '--';
+  if (hz >= 1e6) return `${(hz / 1e6).toFixed(2)} MHz`;
+  return `${(hz / 1e3).toFixed(1)} kHz`;
+}
+function fmtL(H) {
+  if (!Number.isFinite(H)) return '--';
+  const uH = H * 1e6;
+  if (uH < 1.0) return `${(H * 1e9).toFixed(1)} nH`;
+  if (uH < 10.0) return `${uH.toFixed(2)} μH`;
+  if (uH < 100.0) return `${uH.toFixed(1)} μH`;
+  return `${uH.toFixed(0)} μH`;
+}
+function fmtC(F) {
+  if (!Number.isFinite(F)) return '--';
+  const nF = F * 1e9;
+  if (nF < 1.0) return `${(F * 1e12).toFixed(1)} pF`;
+  if (nF < 10.0) return `${nF.toFixed(3)} nF`;
+  return `${nF.toFixed(1)} nF`;
+}
+
+let lastSweep = null;
+let lastFig13Specs = null;
+
+function readParams() {
+  const num = id => {
+    const v = parseFloat(document.getElementById(id).value);
+    return Number.isFinite(v) ? v : (DEFAULTS[id] ?? 0);
+  };
+  let kmin = Math.max(0.005, num('k_min'));
+  let kmax = Math.max(kmin + 0.02, num('k_max'));
+  return {
+    f_sw: Math.max(0.1, num('f_sw')) * 1e3,
+    max_harmonic: Math.max(1, Math.min(49, Math.round(num('max_harmonic')) | 1)),
+    E_p: Math.max(0.1, num('E_p')),
+    E_s: Math.max(0.1, num('E_s')),
+    k_min: kmin,
+    k_max: kmax,
+    theta_gnss_deg: num('theta_gnss_deg'),
+    L_pt: Math.max(1e-6, num('L_pt')) * 1e-6,
+    L_st: Math.max(1e-6, num('L_st')) * 1e-6,
+    L_pc: Math.max(1e-6, num('L_pc')) * 1e-6,
+    L_sc: Math.max(1e-6, num('L_sc')) * 1e-6,
+    C_pc: Math.max(1e-6, num('C_pc')) * 1e-9,
+    C_sc: Math.max(1e-6, num('C_sc')) * 1e-9,
+    C_pt: Math.max(1e-6, num('C_pt')) * 1e-9,
+    C_st: Math.max(1e-6, num('C_st')) * 1e-9,
+    N_0: Math.max(1, num('N_0')),
+    L_m: Math.max(0, num('L_m')) * 1e-3,
+    r_w: Math.max(0, num('r_w')),
+    R_sh: Math.max(0.1, num('R_sh')),
+    R_d: Math.max(0, num('R_d')),
+    L_f: Math.max(1e-5, num('L_f')) * 1e-6,
+    C_f: Math.max(1e-6, num('C_f')) * 1e-9,
+    t_delay: num('t_delay') * 1e-9,
+    dsp_comp_deg: num('dsp_comp_deg'),
+    r_pt: Math.max(1e-4, num('r_pt')),
+    r_st: Math.max(1e-4, num('r_st')),
+    r_pc: Math.max(1e-4, num('r_pc')),
+    r_sc: Math.max(1e-4, num('r_sc')),
+    r_C: Math.max(0, num('r_C')),
+    r_on: Math.max(0, num('r_on')),
+  };
+}
+
+function updateAll() {
+  const t0 = performance.now();
+  const p = readParams();
+
+  document.getElementById('lbl_gnss').textContent = `${p.theta_gnss_deg.toFixed(1)}°`;
+  document.getElementById('lbl_dsp').textContent = `${p.dsp_comp_deg.toFixed(1)}°`;
+
+  // Sync detune label
+  const w0 = 2.0 * Math.PI * p.f_sw;
+  if (p.L_st > p.L_sc + 1e-12) {
+    const Cst_res = 1.0 / (w0 * w0 * (p.L_st - p.L_sc));
+    const detPct = ((p.C_st / Cst_res) - 1.0) * 100.0;
+    document.getElementById('lbl_detune').textContent = `${detPct >= 0 ? '+' : ''}${detPct.toFixed(1)}%`;
+  } else {
+    document.getElementById('lbl_detune').textContent = 'L_st <= L_sc';
+  }
+
+  // Filter & CT phase error summary
+  const fc = 1.0 / (2.0 * Math.PI * Math.sqrt(p.L_f * p.C_f));
+  const H1 = filterTransfer(w0, p);
+  const H1_ideal = filterTransfer(w0, { ...p, L_m: 0 });
+  const H3 = filterTransfer(3.0 * w0, p);
+  const ph1 = cArg(H1) * 180 / Math.PI;
+  const att3 = 20 * Math.log10(cAbs(H3) / cAbs(H1));
+  const ctErrFull = wrapPi(cArg(H1) - cArg(H1_ideal)) * 180 / Math.PI;
+  const ctErrShunt = p.L_m > 0 ? Math.atan((p.r_w + p.R_sh) / (w0 * p.L_m)) * 180 / Math.PI : 0;
+  document.getElementById('filterSummary').textContent =
+    `f_c = ${fmtFreq(fc)}, ∠H(f_sw) = ${ph1.toFixed(1)}°, 3rd減衰 = ${att3.toFixed(1)} dB | CT位相誤差 = ${ctErrFull >= 0 ? '+' : ''}${ctErrFull.toFixed(2)}° (Rsh単体 +${ctErrShunt.toFixed(2)}°)`;
+  document.getElementById('pillFc').textContent = `f_c: ${fmtFreq(fc)}`;
+  document.getElementById('pillPhase').textContent = `∠H(f_sw): ${ph1.toFixed(1)}°`;
+  document.getElementById('pillCtErr').textContent = `CT位相誤差: ${ctErrFull >= 0 ? '+' : ''}${ctErrFull.toFixed(2)}° (単体+${ctErrShunt.toFixed(2)}°)`;
+
+  // Sync waveK slider bounds
+  const wkEl = document.getElementById('waveK');
+  wkEl.min = p.k_min;
+  wkEl.max = p.k_max;
+  if (parseFloat(wkEl.value) < p.k_min) wkEl.value = p.k_min;
+  if (parseFloat(wkEl.value) > p.k_max) wkEl.value = p.k_max;
+
+  // Run sweep
+  lastSweep = runKSweep(p);
+  const ks = lastSweep.gnss.map(r => r.k);
+  const filtRes = lastSweep.dpf1_filter;
+
+  // Build multiple zero-crossing (N_zc > 2) shade regions & find critical k_crit
+  const shadeRegions = [];
+  const vMarkersCrit = [];
+  let inMultiZC = false, mzcStart = ks[0];
+  let lastFailIdx = -1;
+  for (let i = 0; i < filtRes.length; i++) {
+    const isMZC = filtRes[i].multi_zc;
+    if (isMZC) {
+      lastFailIdx = i;
+      if (!inMultiZC) { inMultiZC = true; mzcStart = ks[i]; }
+    } else if (inMultiZC) {
+      inMultiZC = false;
+      shadeRegions.push({ x1: mzcStart, x2: ks[i], color: 'rgba(168,56,59,0.11)', label: 'Multiple zero-crossing' });
+    }
+  }
+  if (inMultiZC) shadeRegions.push({ x1: mzcStart, x2: ks[ks.length - 1], color: 'rgba(168,56,59,0.11)', label: 'Multiple zero-crossing' });
+
+  const pillCrit = document.getElementById('pillCrit');
+  if (lastFailIdx >= 0 && lastFailIdx < filtRes.length - 1) {
+    const kCrit = ks[lastFailIdx + 1];
+    vMarkersCrit.push({ x: kCrit, isKCrit: true, label: `k_crit = ${kCrit.toFixed(3)}`, color: '#A8383B' });
+    pillCrit.textContent = `k_crit: ${kCrit.toFixed(3)} (Multiple zero-crossing)`;
+    pillCrit.style.background = '#fee2e2';
+    pillCrit.style.color = '#991b1b';
+  } else if (lastFailIdx === filtRes.length - 1) {
+    pillCrit.textContent = 'Multiple zero-crossing (all k)';
+    pillCrit.style.background = '#fee2e2';
+    pillCrit.style.color = '#991b1b';
+  } else {
+    pillCrit.textContent = '同期: 全域OK';
+    pillCrit.style.background = '#dcfce7';
+    pillCrit.style.color = '#166534';
+  }
+
+  // Calm academic palette (IEEE / publication-friendly)
+  // GNSS: deep slate navy (#2B4C7E), DPF=1: muted ochre (#B86B28), With filter: muted forest green (#2E6F5E)
+  const buildFilterSeries = (gnssY, dpf1Y, filtY) => [
+    { label: 'GNSS', color: '#2B4C7E', x: ks, y: gnssY },
+    { label: 'DPF = 1', color: '#B86B28', x: ks, y: dpf1Y },
+    { label: 'DPF = 1 (with filter effect)', color: '#2E6F5E', x: ks, y: filtY },
+  ];
+
+  // Plot (a): DPF
+  const dpfYMin = Math.max(-0.1, Math.min(0.78, Math.floor(Math.min(...lastSweep.gnss.map(r=>r.dpf), ...filtRes.filter(r=>!r.multi_zc).map(r=>r.dpf)) * 20) / 20 - 0.02));
+  const specDPF = {
+    paperFont: true,
+    title: '',
+    subLabel: '(a)',
+    xLabel: '',
+    yLabel: 'DPF',
+    pdfYLabel: 'DPF',
+    xMin: p.k_min, xMax: p.k_max,
+    yMin: dpfYMin, yMax: 1.02,
+    shadeRegions,
+    vMarkers: vMarkersCrit,
+    legendPos: 'bottom-right',
+    series: buildFilterSeries(lastSweep.gnss.map(r => r.dpf), lastSweep.dpf1.map(r => r.dpf), filtRes.map(r => r.dpf)),
+  };
+  drawLineChart(document.getElementById('cvDPF'), specDPF);
+
+  // Plot (b): Transferred Power (legend placed at bottom-right)
+  const rawPwrMax = Math.max(0, ...lastSweep.gnss.map(r => r.P_tr_kW), ...lastSweep.dpf1.map(r => r.P_tr_kW), ...filtRes.map(r => r.P_tr_kW));
+  const pwrMax = Math.max(0.01, rawPwrMax) * 1.08;
+  const specPower = {
+    paperFont: true,
+    title: '',
+    subLabel: '(b)',
+    xLabel: '',
+    yLabel: 'Transferred power P_tr [kW]',
+    pdfYLabel: 'Transferred power P_tr [kW]',
+    xMin: p.k_min, xMax: p.k_max,
+    yMin: 0.0, yMax: pwrMax,
+    yFmt: pwrMax < 0.5 ? (v => v.toFixed(3)) : (v => v.toFixed(2)),
+    shadeRegions,
+    vMarkers: vMarkersCrit,
+    legendPos: 'bottom-right',
+    series: buildFilterSeries(lastSweep.gnss.map(r => r.P_tr_kW), lastSweep.dpf1.map(r => r.P_tr_kW), filtRes.map(r => r.P_tr_kW)),
+  };
+  drawLineChart(document.getElementById('cvPower'), specPower);
+
+  // Plot (c): Efficiency
+  const allEff = [
+    ...lastSweep.gnss.map(r => r.eff_pct),
+    ...lastSweep.dpf1.map(r => r.eff_pct),
+    ...filtRes.filter(r => !r.multi_zc).map(r => r.eff_pct),
+  ].filter(v => v > 10);
+  const effMin = allEff.length ? Math.max(0, Math.floor(Math.min(...allEff) - 0.5)) : 80;
+  const effMax = allEff.length ? Math.min(100, Math.ceil(Math.max(...allEff) * 2) / 2 + 0.5) : 100;
+  const specEff = {
+    paperFont: true,
+    title: '',
+    subLabel: '(c)',
+    xLabel: 'Coupling coefficient k',
+    yLabel: 'Efficiency η [%]',
+    pdfYLabel: 'Efficiency_ETA',
+    xMin: p.k_min, xMax: p.k_max,
+    yMin: effMin, yMax: effMax,
+    yFmt: v => v.toFixed(1),
+    shadeRegions,
+    vMarkers: vMarkersCrit,
+    legendPos: 'bottom-right',
+    series: buildFilterSeries(lastSweep.gnss.map(r => r.eff_pct), lastSweep.dpf1.map(r => r.eff_pct), filtRes.map(r => r.eff_pct)),
+  };
+  drawLineChart(document.getElementById('cvEff'), specEff);
+
+  lastFig13Specs = [specDPF, specPower, specEff];
+
+  updateWaveforms(p);
+  updateSchematic(p);
+  updateBode(p);
+
+  const dt = performance.now() - t0;
+  document.getElementById('pillTime').textContent = `計算: ${dt.toFixed(1)} ms`;
+}
+
+function updateWaveforms(p) {
+  const k = parseFloat(document.getElementById('waveK').value);
+  document.getElementById('lblWaveK').textContent = `k = ${k.toFixed(3)}`;
+
+  const thG = p.theta_gnss_deg * Math.PI / 180.0;
+  const thD = solveThetaDPF1(k, p);
+  const thF = solveThetaWithFilter(k, p, thD);
+
+  const mG = evaluateOperatingPoint(k, thG, p);
+  const mD = evaluateOperatingPoint(k, thD, p);
+  const mF = evaluateOperatingPoint(k, thF, p);
+
+  const badge = document.getElementById('lblSyncBadge');
+  if (mF.sync_ok) {
+    badge.textContent = `同期正常 (N_zc=${mF.zc_count}, THD_vf=${mF.thd_vf_pct.toFixed(1)}%)`;
+    badge.style.background = '#dcfce7';
+    badge.style.color = '#166534';
+  } else {
+    badge.textContent = `同期不能: ${mF.fail_reason} (THD_vf=${mF.thd_vf_pct.toFixed(1)}%)`;
+    badge.style.background = '#fee2e2';
+    badge.style.color = '#991b1b';
+  }
+
+  document.getElementById('waveMetrics').innerHTML = `
+    <div class="metric-box">
+      <h4>GNSS (θ_s = ${mG.theta_s_deg.toFixed(1)}°)</h4>
+      <div class="metric-vals"><span>DPF: ${mG.dpf.toFixed(4)}</span><span>P: ${mG.P_tr_kW.toFixed(3)} kW</span><span>η: ${mG.eff_pct.toFixed(2)}%</span></div>
+    </div>
+    <div class="metric-box orange">
+      <h4>DPF = 1 Ideal (θ_s = ${mD.theta_s_deg.toFixed(1)}°)</h4>
+      <div class="metric-vals"><span>DPF: ${mD.dpf.toFixed(4)}</span><span>P: ${mD.P_tr_kW.toFixed(3)} kW</span><span>η: ${mD.eff_pct.toFixed(2)}%</span></div>
+    </div>
+    <div class="metric-box green">
+      <h4>DPF = 1 with Filter (θ_s = ${mF.theta_s_deg.toFixed(1)}°)</h4>
+      <div class="metric-vals"><span>DPF: ${mF.dpf.toFixed(4)}</span><span>P: ${mF.P_tr_kW.toFixed(3)} kW</span><span>η: ${mF.eff_pct.toFixed(2)}%</span></div>
+    </div>
+  `;
+
+  const wG = computeWaveforms(k, thG, p, 360);
+  const wD = computeWaveforms(k, thD, p, 360);
+  const wF = computeWaveforms(k, thF, p, 360);
+
+  // Shared vertical current scale across all 3 modes for easy visual comparison
+  const maxIAll = Math.max(
+    1.0,
+    rmsPeak(wG.i_p).pk, rmsPeak(wG.i_s).pk,
+    rmsPeak(wD.i_p).pk, rmsPeak(wD.i_s).pk,
+    rmsPeak(wF.i_p).pk, rmsPeak(wF.i_s).pk
+  );
+  const vScale = (maxIAll / Math.max(1.0, p.E_p, p.E_s)) * 0.85;
+
+  // Compact RMS/Peak summary table across all 3 modes (no i_pt / i_st)
+  const sVsh = rmsPeak(wF.v_sh), sVf = rmsPeak(wF.v_f);
+  document.getElementById('stressTable').innerHTML = `
+    <thead>
+      <tr>
+        <th>方式</th>
+        <th>i_p (RMS / Peak)</th>
+        <th>i_s (RMS / Peak)</th>
+        <th>THD(i_s)</th>
+        <th>THD(v_f)</th>
+        <th>ゼロクロス N_zc</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>GNSS</strong></td>
+        <td>${rmsPeak(wG.i_p).rms.toFixed(2)} / ${rmsPeak(wG.i_p).pk.toFixed(2)} A</td>
+        <td>${rmsPeak(wG.i_s).rms.toFixed(2)} / ${rmsPeak(wG.i_s).pk.toFixed(2)} A</td>
+        <td>${mG.thd_is_pct.toFixed(1)}%</td>
+        <td>${mG.thd_vf_pct.toFixed(1)}%</td>
+        <td>${mG.zc_count}</td>
+      </tr>
+      <tr>
+        <td><strong>DPF = 1 (Ideal)</strong></td>
+        <td>${rmsPeak(wD.i_p).rms.toFixed(2)} / ${rmsPeak(wD.i_p).pk.toFixed(2)} A</td>
+        <td>${rmsPeak(wD.i_s).rms.toFixed(2)} / ${rmsPeak(wD.i_s).pk.toFixed(2)} A</td>
+        <td>${mD.thd_is_pct.toFixed(1)}%</td>
+        <td>${mD.thd_vf_pct.toFixed(1)}%</td>
+        <td>${mD.zc_count}</td>
+      </tr>
+      <tr>
+        <td><strong>DPF = 1 (with filter)</strong></td>
+        <td>${rmsPeak(wF.i_p).rms.toFixed(2)} / ${rmsPeak(wF.i_p).pk.toFixed(2)} A</td>
+        <td>${rmsPeak(wF.i_s).rms.toFixed(2)} / ${rmsPeak(wF.i_s).pk.toFixed(2)} A</td>
+        <td>${mF.thd_is_pct.toFixed(1)}%</td>
+        <td>${mF.thd_vf_pct.toFixed(1)}%</td>
+        <td style="color:${mF.zc_count > 2 ? '#dc2626' : '#166534'};font-weight:700;">${mF.zc_count}</td>
+      </tr>
+    </tbody>
+  `;
+
+  // SMD Component Stress & Rating Check (0806/0805 Resistors, 0805 MLCC Capacitor, L_f)
+  const sIRsh = rmsPeak(wF.i_Rsh), sIf = rmsPeak(wF.i_f);
+  const pRsh_mW = sIRsh.rms * sIRsh.rms * p.R_sh * 1e3;
+  const pRd_mW  = sIf.rms * sIf.rms * p.R_d * 1e3;
+  const vRd_pk  = sIf.pk * p.R_d;
+  const iRshRated_mA = Math.sqrt(0.125 / Math.max(0.01, p.R_sh)) * 1e3;
+  const iRdRated_mA  = p.R_d > 0 ? Math.sqrt(0.125 / p.R_d) * 1e3 : Infinity;
+
+  const judgeRes0806 = (p_mW, v_pk) => {
+    if (v_pk > 150 || p_mW > 250) return ['NG (定格超過)', '#dc2626', '#fee2e2'];
+    if (p_mW > 125) return ['注意 (0.25W品推奨)', '#b45309', '#fef3c7'];
+    if (p_mW > 62.5) return ['OK (0806定格内)', '#15803d', '#dcfce7'];
+    return ['OK (0806余裕)', '#166534', '#dcfce7'];
+  };
+  const judgeCap0805 = (v_pk) => {
+    if (v_pk > 50) return ['NG (50V超過)', '#dc2626', '#fee2e2'];
+    if (v_pk > 25) return ['注意 (50V品要)', '#b45309', '#fef3c7'];
+    if (v_pk > 12.5) return ['OK (25V定格内)', '#15803d', '#dcfce7'];
+    return ['OK (0805 25V余裕)', '#166534', '#dcfce7'];
+  };
+  const badgeHtml = ([txt, fg, bg]) =>
+    `<span style="display:inline-block;padding:2px 7px;border-radius:99px;font-family:'Segoe UI',sans-serif;font-weight:700;font-size:11px;color:${fg};background:${bg};">${txt}</span>`;
+
+  const jRsh = judgeRes0806(pRsh_mW, sVsh.pk);
+  const jRd  = judgeRes0806(pRd_mW, vRd_pk);
+  const jCf  = judgeCap0805(sVf.pk);
+  const jLf  = sIf.pk <= 0.2 ? ['OK (小型SMD可)', '#166534', '#dcfce7'] : (sIf.pk <= 0.5 ? ['OK (0.5A品推奨)', '#15803d', '#dcfce7'] : ['注意 (高電流L要)', '#b45309', '#fef3c7']);
+
+  document.getElementById('smdStressTable').innerHTML = `
+    <thead>
+      <tr>
+        <th>CT・フィルタ素子 (k=${k.toFixed(3)})</th>
+        <th>電流 (RMS / Peak)</th>
+        <th>電圧 Peak</th>
+        <th>消費電力 / 定格目安</th>
+        <th>SMD判定 (0806抵抗 / 0805C)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>R_sh</strong> (${p.R_sh} Ω, 0806)</td>
+        <td>${(sIRsh.rms * 1e3).toFixed(1)} / ${(sIRsh.pk * 1e3).toFixed(1)} mA</td>
+        <td>${sVsh.pk.toFixed(2)} V</td>
+        <td>${pRsh_mW.toFixed(1)} mW <span style="color:#64748b;">(125mW / ${iRshRated_mA.toFixed(0)}mA)</span></td>
+        <td>${badgeHtml(jRsh)}</td>
+      </tr>
+      <tr>
+        <td><strong>R_d</strong> (${p.R_d} Ω, 0806)</td>
+        <td>${(sIf.rms * 1e3).toFixed(1)} / ${(sIf.pk * 1e3).toFixed(1)} mA</td>
+        <td>${vRd_pk.toFixed(2)} V</td>
+        <td>${pRd_mW.toFixed(1)} mW <span style="color:#64748b;">(125mW / ${Number.isFinite(iRdRated_mA) ? iRdRated_mA.toFixed(0) + 'mA' : '∞'})</span></td>
+        <td>${badgeHtml(jRd)}</td>
+      </tr>
+      <tr>
+        <td><strong>L_f</strong> (${fmtL(p.L_f)})</td>
+        <td>${(sIf.rms * 1e3).toFixed(1)} / ${(sIf.pk * 1e3).toFixed(1)} mA</td>
+        <td>--</td>
+        <td><span style="color:#64748b;">Isat ≧ ${(sIf.pk * 1.5 * 1e3).toFixed(0)} mA 推奨</span></td>
+        <td>${badgeHtml(jLf)}</td>
+      </tr>
+      <tr>
+        <td><strong>C_f</strong> (${fmtC(p.C_f)}, 0805)</td>
+        <td>${(sIf.rms * 1e3).toFixed(1)} / ${(sIf.pk * 1e3).toFixed(1)} mA</td>
+        <td><strong>v_Cf = ${sVf.pk.toFixed(3)} Vpk</strong> <span style="color:#64748b;">(${sVf.rms.toFixed(3)} Vrms)</span></td>
+        <td><span style="color:#64748b;">0805 C0G耐圧 25V / 50V</span></td>
+        <td>${badgeHtml(jCf)}</td>
+      </tr>
+    </tbody>
+  `;
+
+  const drawCombined = (canvasId, title, wv) => {
+    drawLineChart(document.getElementById(canvasId), {
+      title,
+      xLabel: 'Electrical angle ωt [deg]',
+      yLabel: 'Current [A]  /  scaled Voltage',
+      xMin: 0, xMax: 360, nXTicks: 6, xFmt: v => `${v.toFixed(0)}°`,
+      yMin: -maxIAll * 1.15, yMax: maxIAll * 1.15,
+      legendPos: 'top-right',
+      series: [
+        { label: `v_p [V] (×${vScale.toFixed(3)})`, color: '#94a3b8', dash: [6, 3], width: 1.6, x: wv.deg, y: wv.v_p.map(v => v * vScale) },
+        { label: 'i_p [A]', color: '#2B4C7E', width: 2.2, x: wv.deg, y: wv.i_p },
+        { label: `v_s [V] (×${vScale.toFixed(3)})`, color: '#B86B28', dash: [5, 3], width: 1.8, x: wv.deg, y: wv.v_s.map(v => v * vScale) },
+        { label: 'i_s [A]', color: '#2E6F5E', width: 2.4, x: wv.deg, y: wv.i_s },
+      ],
+    });
+  };
+
+  drawCombined('cvWaveGNSS', `1. GNSS  (k=${k.toFixed(3)}, θ_s=${mG.theta_s_deg.toFixed(1)}°, DPF=${mG.dpf.toFixed(3)}, P=${mG.P_tr_kW.toFixed(2)} kW)`, wG);
+  drawCombined('cvWaveDPF1', `2. DPF = 1 (Ideal)  (k=${k.toFixed(3)}, θ_s=${mD.theta_s_deg.toFixed(1)}°, DPF=${mD.dpf.toFixed(3)}, P=${mD.P_tr_kW.toFixed(2)} kW)`, wD);
+  drawCombined('cvWaveFilt', `3. DPF = 1 (with filter effect)  (k=${k.toFixed(3)}, θ_s=${mF.theta_s_deg.toFixed(1)}°, DPF=${mF.dpf.toFixed(3)}, P=${mF.P_tr_kW.toFixed(2)} kW)`, wF);
+
+  // 4. CT Shunt, RLC Filter Output (v_Cf), Comparator & Gate Signal (for with-filter mode)
+  const maxVf = Math.max(0.05, sVsh.pk, sVf.pk);
+  drawLineChart(document.getElementById('cvWaveCT'), {
+    title: `4. CT位相検出・v_Cf波形: v_Cf=${sVf.pk.toFixed(3)} Vpk (${sVf.rms.toFixed(3)} Vrms), N_zc=${mF.zc_count}, THD(v_Cf)=${mF.thd_vf_pct.toFixed(1)}% [${mF.fail_reason}]`,
+    xLabel: 'Electrical angle ωt [deg]',
+    yLabel: 'Voltage [V]',
+    xMin: 0, xMax: 360, nXTicks: 6, xFmt: v => `${v.toFixed(0)}°`,
+    legendPos: 'top-right',
+    series: [
+      { label: 'v_sh (CTシャント端) [V]', color: '#94a3b8', dash: [4, 4], width: 1.8, x: wF.deg, y: wF.v_sh },
+      { label: 'v_Cf (C_f両端 / フィルタ出力) [V]', color: '#2E6F5E', width: 2.4, x: wF.deg, y: wF.v_f },
+      { label: 'Comparator (To DSP)', color: '#A8383B', width: 1.6, x: wF.deg, y: wF.comp.map(c => (c - 0.5) * maxVf * 1.35) },
+      { label: 'Gate S_s1/S_s4', color: '#B86B28', dash: [5, 3], width: 1.8, x: wF.deg, y: wF.gate_s1.map(c => (c - 0.5) * maxVf * 1.15) },
+    ],
+  });
+}
+
+function updateSchematic(p) {
+  const k = parseFloat(document.getElementById('waveK').value);
+  const thD = solveThetaDPF1(k, p);
+  const thSel = solveThetaWithFilter(k, p, thD);
+  const wv = computeWaveforms(k, thSel, p, 180);
+  const M_H = k * Math.sqrt(p.L_pt * p.L_st);
+
+  const sIp = rmsPeak(wv.i_p).rms.toFixed(1);
+  const sIpt = rmsPeak(wv.i_pt).rms.toFixed(1);
+  const sIst = rmsPeak(wv.i_st).rms.toFixed(1);
+  const sIs = rmsPeak(wv.i_s).rms.toFixed(1);
+  const sVsh = rmsPeak(wv.v_sh).rms.toFixed(2);
+  const sVf = rmsPeak(wv.v_f).rms.toFixed(2);
+
+  // Reusable SVG symbol helpers
+  const hInd = (x, y, w = 52) => {
+    const n = 4, sw = w / n;
+    let d = `M ${x} ${y}`;
+    for (let i = 0; i < n; i++) d += ` a ${sw/2} ${sw/2} 0 0 1 ${sw} 0`;
+    return `<path d="${d}" fill="none" stroke="#111827" stroke-width="2"/>`;
+  };
+  const vInd = (x, y, h = 64, dir = 1) => {
+    const n = 4, sh = h / n;
+    let d = `M ${x} ${y}`;
+    const sweep = dir > 0 ? 1 : 0;
+    for (let i = 0; i < n; i++) d += ` a ${sh/2} ${sh/2} 0 0 ${sweep} 0 ${sh}`;
+    return `<path d="${d}" fill="none" stroke="#111827" stroke-width="2"/>`;
+  };
+  const hCap = (x, y, gap = 10, h = 24) =>
+    `<line x1="${x}" y1="${y-h/2}" x2="${x}" y2="${y+h/2}" stroke="#111827" stroke-width="2.2"/>` +
+    `<line x1="${x+gap}" y1="${y-h/2}" x2="${x+gap}" y2="${y+h/2}" stroke="#111827" stroke-width="2.2"/>`;
+  const vCap = (x, y, gap = 10, w = 26) =>
+    `<line x1="${x-w/2}" y1="${y}" x2="${x+w/2}" y2="${y}" stroke="#111827" stroke-width="2.2"/>` +
+    `<line x1="${x-w/2}" y1="${y+gap}" x2="${x+w/2}" y2="${y+gap}" stroke="#111827" stroke-width="2.2"/>`;
+  const hRes = (x, y, w = 44) => {
+    const dx = w / 6;
+    return `<path d="M ${x} ${y} l ${dx*0.5} -7 l ${dx} 14 l ${dx} -14 l ${dx} 14 l ${dx} -14 l ${dx} 14 l ${dx*0.5} -7" fill="none" stroke="#111827" stroke-width="1.9"/>`;
+  };
+  const mosfet = (x, y, label, side = 'left') => {
+    const gx = side === 'left' ? x - 16 : x + 16;
+    const lx = side === 'left' ? x - 34 : x + 22;
+    return `
+      <rect x="${x-10}" y="${y-16}" width="20" height="32" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+      <line x1="${x}" y1="${y-24}" x2="${x}" y2="${y-16}" stroke="#111827" stroke-width="1.8"/>
+      <line x1="${x}" y1="${y+16}" x2="${x}" y2="${y+24}" stroke="#111827" stroke-width="1.8"/>
+      <line x1="${gx}" y1="${y}" x2="${side==='left'?x-10:x+10}" y2="${y}" stroke="#1d4ed8" stroke-width="1.6"/>
+      <text x="${lx}" y="${y+4}" font-size="11" font-family="Segoe UI,sans-serif" font-weight="600" fill="#1e3a8a">${label}</text>
+    `;
+  };
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="3.2" fill="#111827"/>`;
+  const arrowH = (x1, x2, y, label, sub, color = '#1f77b4') => {
+    const dir = x2 > x1 ? 1 : -1;
+    return `
+      <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color}" stroke-width="1.6"/>
+      <polygon points="${x2},${y} ${x2-dir*7},${y-3.5} ${x2-dir*7},${y+3.5}" fill="${color}"/>
+      <text x="${(x1+x2)/2}" y="${y-6}" text-anchor="middle" font-size="11" font-weight="700" fill="${color}">${label}</text>
+      ${sub ? `<text x="${(x1+x2)/2}" y="${y+13}" text-anchor="middle" font-size="10" font-family="Consolas,monospace" fill="${color}">${sub}</text>` : ''}
+    `;
+  };
+
+  const svg = document.getElementById('circuitSVG');
+  svg.innerHTML = `
+    <defs>
+      <style>
+        .lbl { font-family: "Segoe UI", sans-serif; font-size: 12px; font-weight: 700; fill: #111827; }
+        .val { font-family: "Consolas", monospace; font-size: 10.5px; fill: #475569; }
+        .grp { font-family: "Segoe UI", sans-serif; font-size: 12px; font-weight: 700; fill: #334155; }
+        .wire { stroke: #111827; stroke-width: 2; fill: none; }
+      </style>
+    </defs>
+
+    <!-- Background section frames -->
+    <rect x="14" y="14" width="490" height="310" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="5,4"/>
+    <text x="26" y="34" class="grp">Primary Side (Inverter + LCC)</text>
+
+    <rect x="596" y="14" width="510" height="310" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="5,4"/>
+    <text x="608" y="34" class="grp">Secondary Side (LCC + Synchronous Rectifier)</text>
+
+    <rect x="596" y="340" width="510" height="206" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-dasharray="5,4"/>
+    <text x="608" y="360" class="grp" fill="#166534">Current-Phase Detection (CT + RLC Filter + Comparator)</text>
+
+    <!-- ================= PRIMARY DC + FULL BRIDGE ================= -->
+    <!-- DC Source E_p -->
+    <line x1="46" y1="75" x2="210" y2="75" class="wire"/>
+    <line x1="46" y1="285" x2="210" y2="285" class="wire"/>
+    <line x1="46" y1="75" x2="46" y2="165" class="wire"/>
+    <line x1="46" y1="195" x2="46" y2="285" class="wire"/>
+    <line x1="32" y1="165" x2="60" y2="165" stroke="#111827" stroke-width="2.5"/>
+    <line x1="38" y1="175" x2="54" y2="175" stroke="#111827" stroke-width="4"/>
+    <line x1="32" y1="185" x2="60" y2="185" stroke="#111827" stroke-width="2.5"/>
+    <line x1="38" y1="195" x2="54" y2="195" stroke="#111827" stroke-width="4"/>
+    <text x="28" y="155" class="lbl">+</text>
+    <text x="28" y="212" class="lbl">−</text>
+    <text x="64" y="176" class="lbl">E_p</text>
+    <text x="64" y="191" class="val">${p.E_p.toFixed(0)} V</text>
+
+    <!-- Primary Bridge legs -->
+    <line x1="140" y1="75" x2="140" y2="106" class="wire"/>
+    <line x1="140" y1="154" x2="140" y2="206" class="wire"/>
+    <line x1="140" y1="254" x2="140" y2="285" class="wire"/>
+    ${mosfet(140, 130, 'Sp1', 'left')}
+    ${mosfet(140, 230, 'Sp2', 'left')}
+
+    <line x1="210" y1="75" x2="210" y2="106" class="wire"/>
+    <line x1="210" y1="154" x2="210" y2="206" class="wire"/>
+    <line x1="210" y1="254" x2="210" y2="285" class="wire"/>
+    ${mosfet(210, 130, 'Sp3', 'right')}
+    ${mosfet(210, 230, 'Sp4', 'right')}
+    ${dot(140, 75)}${dot(140, 285)}${dot(140, 175)}${dot(210, 200)}
+
+    <!-- Primary AC output to LCC -->
+    <polyline points="140,175 268,175 268,95 292,95" class="wire"/>
+    <polyline points="210,200 282,200 282,270 486,270 486,214" class="wire"/>
+    <text x="242" y="165" class="lbl" fill="#d97706">v_p</text>
+
+    <!-- L_pc -->
+    ${hInd(292, 95, 52)}
+    <text x="318" y="75" text-anchor="middle" class="lbl">L_pc</text>
+    <text x="318" y="88" text-anchor="middle" class="val">${fmtL(p.L_pc)}</text>
+    <line x1="344" y1="95" x2="404" y2="95" class="wire"/>
+
+    <!-- C_pc (shunt) -->
+    ${dot(374, 95)}${dot(374, 270)}
+    <line x1="374" y1="95" x2="374" y2="176" class="wire"/>
+    ${vCap(374, 176, 10, 26)}
+    <line x1="374" y1="186" x2="374" y2="270" class="wire"/>
+    <text x="392" y="178" class="lbl">C_pc</text>
+    <text x="392" y="192" class="val">${fmtC(p.C_pc)}</text>
+
+    <!-- C_pt (series) -->
+    ${hCap(404, 95, 10, 24)}
+    <text x="410" y="70" text-anchor="middle" class="lbl">C_pt</text>
+    <text x="410" y="82" text-anchor="middle" class="val">${fmtC(p.C_pt)}</text>
+    <line x1="414" y1="95" x2="486" y2="95" class="wire"/>
+    <line x1="486" y1="95" x2="486" y2="150" class="wire"/>
+
+    <!-- L_pt (Primary Coil) -->
+    ${vInd(486, 150, 64, 1)}
+    <text x="468" y="177" text-anchor="end" class="lbl">L_pt</text>
+    <text x="468" y="191" text-anchor="end" class="val">${fmtL(p.L_pt)}</text>
+
+    <!-- Primary current arrows -->
+    ${arrowH(295, 345, 292, 'i_p', sIp + ' Arms', '#1f77b4')}
+    ${arrowH(410, 465, 292, 'i_pt', sIpt + ' Arms', '#d62728')}
+
+    <!-- ================= MAGNETIC COUPLING ================= -->
+    <path d="M 518 148 Q 550 128 582 148" fill="none" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="518,148 525,142 527,149" fill="#2563eb"/>
+    <polygon points="582,148 575,142 573,149" fill="#2563eb"/>
+    <text x="550" y="122" text-anchor="middle" class="lbl" fill="#1d4ed8">k = ${k.toFixed(3)}</text>
+    <text x="550" y="166" text-anchor="middle" class="val" fill="#1d4ed8">M = ${fmtL(M_H)}</text>
+    <line x1="544" y1="178" x2="544" y2="215" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4,3"/>
+    <line x1="556" y1="178" x2="556" y2="215" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4,3"/>
+
+    <!-- ================= SECONDARY LCC ================= -->
+    <!-- L_st (Secondary Coil) -->
+    <line x1="614" y1="95" x2="614" y2="150" class="wire"/>
+    ${vInd(614, 150, 64, -1)}
+    <line x1="614" y1="214" x2="614" y2="270" class="wire"/>
+    <text x="632" y="177" class="lbl">L_st</text>
+    <text x="632" y="191" class="val">${fmtL(p.L_st)}</text>
+
+    <!-- C_st (series) -->
+    <line x1="614" y1="95" x2="672" y2="95" class="wire"/>
+    ${hCap(672, 95, 10, 24)}
+    <text x="678" y="70" text-anchor="middle" class="lbl">C_st</text>
+    <text x="678" y="82" text-anchor="middle" class="val">${fmtC(p.C_st)}</text>
+    <line x1="682" y1="95" x2="754" y2="95" class="wire"/>
+
+    <!-- C_sc (shunt) -->
+    ${dot(722, 95)}${dot(722, 270)}
+    <line x1="722" y1="95" x2="722" y2="176" class="wire"/>
+    ${vCap(722, 176, 10, 26)}
+    <line x1="722" y1="186" x2="722" y2="270" class="wire"/>
+    <text x="740" y="178" class="lbl">C_sc</text>
+    <text x="740" y="192" class="val">${fmtC(p.C_sc)}</text>
+
+    <!-- L_sc (series) -->
+    ${hInd(754, 95, 52)}
+    <text x="780" y="75" text-anchor="middle" class="lbl">L_sc</text>
+    <text x="780" y="88" text-anchor="middle" class="val">${fmtL(p.L_sc)}</text>
+    <polyline points="806,95 858,95 858,175 910,175" class="wire"/>
+
+    <!-- Secondary Return Wire (passes through CT!) -->
+    <polyline points="614,270 858,270 858,200 980,200" class="wire"/>
+    <text x="875" y="165" class="lbl" fill="#d97706">v_s</text>
+
+    <!-- Secondary current arrows -->
+    ${arrowH(688, 634, 292, 'i_st', sIst + ' Arms', '#2ca02c')}
+    ${arrowH(844, 796, 256, 'i_s', sIs + ' Arms', '#1f77b4')}
+
+    <!-- ================= SECONDARY FULL BRIDGE + DC BUS ================= -->
+    <line x1="910" y1="75" x2="1070" y2="75" class="wire"/>
+    <line x1="910" y1="285" x2="1070" y2="285" class="wire"/>
+    <line x1="910" y1="75" x2="910" y2="106" class="wire"/>
+    <line x1="910" y1="154" x2="910" y2="206" class="wire"/>
+    <line x1="910" y1="254" x2="910" y2="285" class="wire"/>
+    ${mosfet(910, 130, 'Ss1', 'left')}
+    ${mosfet(910, 230, 'Ss2', 'left')}
+
+    <line x1="980" y1="75" x2="980" y2="106" class="wire"/>
+    <line x1="980" y1="154" x2="980" y2="206" class="wire"/>
+    <line x1="980" y1="254" x2="980" y2="285" class="wire"/>
+    ${mosfet(980, 130, 'Ss3', 'right')}
+    ${mosfet(980, 230, 'Ss4', 'right')}
+    ${dot(910, 75)}${dot(910, 285)}${dot(910, 175)}${dot(980, 200)}${dot(980, 75)}${dot(980, 285)}
+
+    <!-- Secondary DC Battery E_s -->
+    <line x1="1070" y1="75" x2="1070" y2="165" class="wire"/>
+    <line x1="1070" y1="195" x2="1070" y2="285" class="wire"/>
+    <line x1="1056" y1="165" x2="1084" y2="165" stroke="#111827" stroke-width="2.5"/>
+    <line x1="1062" y1="175" x2="1078" y2="175" stroke="#111827" stroke-width="4"/>
+    <line x1="1056" y1="185" x2="1084" y2="185" stroke="#111827" stroke-width="2.5"/>
+    <line x1="1062" y1="195" x2="1078" y2="195" stroke="#111827" stroke-width="4"/>
+    <text x="1088" y="155" class="lbl">+</text>
+    <text x="1088" y="212" class="lbl">−</text>
+    <text x="1032" y="176" text-anchor="end" class="lbl">E_s</text>
+    <text x="1032" y="191" text-anchor="end" class="val">${p.E_s.toFixed(0)} V</text>
+
+    <!-- ================= CT + RLC FILTER + COMPARATOR ================= -->
+    <!-- CT Toroid around secondary return line at x=772, y=270 -->
+    <ellipse cx="772" cy="270" rx="10" ry="20" fill="none" stroke="#166534" stroke-width="2.4"/>
+    <!-- Core lines -->
+    <line x1="744" y1="306" x2="800" y2="306" stroke="#64748b" stroke-width="2.4"/>
+    <line x1="744" y1="312" x2="800" y2="312" stroke="#64748b" stroke-width="2.4"/>
+    <text x="808" y="314" class="lbl" fill="#166534">1 : ${p.N_0.toFixed(0)}</text>
+
+    <!-- CT Secondary Winding -->
+    ${hInd(746, 378, 52)}
+    <line x1="746" y1="378" x2="660" y2="378" class="wire"/>
+    <line x1="660" y1="378" x2="660" y2="505" class="wire"/>
+    <line x1="798" y1="378" x2="798" y2="424" class="wire"/>
+    ${dot(798, 424)}${dot(660, 424)}
+
+    <!-- R_sh (parallel to CT secondary) -->
+    <line x1="660" y1="424" x2="704" y2="424" class="wire"/>
+    ${hRes(704, 424, 44)}
+    <line x1="748" y1="424" x2="824" y2="424" class="wire"/>
+    <text x="726" y="408" text-anchor="middle" class="lbl">R_sh</text>
+    <text x="726" y="446" text-anchor="middle" class="val">${p.R_sh.toFixed(1)} Ω (${sVsh} Vrms)</text>
+
+    <!-- R_d -->
+    ${hRes(824, 424, 44)}
+    <text x="846" y="408" text-anchor="middle" class="lbl">R_d</text>
+    <text x="846" y="446" text-anchor="middle" class="val">${p.R_d.toFixed(1)} Ω</text>
+    <line x1="868" y1="424" x2="886" y2="424" class="wire"/>
+
+    <!-- L_f -->
+    ${hInd(886, 424, 48)}
+    <text x="910" y="404" text-anchor="middle" class="lbl">L_f</text>
+    <text x="910" y="446" text-anchor="middle" class="val">${fmtL(p.L_f)}</text>
+    <line x1="934" y1="424" x2="988" y2="424" class="wire"/>
+
+    <!-- C_f -->
+    ${dot(958, 424)}${dot(958, 505)}
+    <line x1="958" y1="424" x2="958" y2="458" class="wire"/>
+    ${vCap(958, 458, 10, 24)}
+    <line x1="958" y1="468" x2="958" y2="505" class="wire"/>
+    <text x="942" y="468" text-anchor="end" class="lbl">C_f</text>
+    <text x="942" y="482" text-anchor="end" class="val">${fmtC(p.C_f)}</text>
+
+    <!-- Bottom return rail to Comparator - -->
+    <line x1="660" y1="505" x2="988" y2="505" class="wire"/>
+
+    <!-- Comparator -->
+    <polygon points="988,402 988,522 1056,462" fill="#ffffff" stroke="#111827" stroke-width="2.2"/>
+    <text x="996" y="430" class="lbl">+</text>
+    <text x="996" y="508" class="lbl">−</text>
+    <text x="974" y="414" text-anchor="middle" class="val" fill="#166534">v_f (${sVf}V)</text>
+
+    <!-- Output To DSP -->
+    <line x1="1056" y1="462" x2="1096" y2="462" stroke="#dc2626" stroke-width="2.2"/>
+    <polygon points="1098,462 1090,457 1090,467" fill="#dc2626"/>
+    <text x="1080" y="446" text-anchor="middle" class="lbl" fill="#dc2626">To DSP</text>
+    <text x="1076" y="482" text-anchor="middle" class="val" fill="#dc2626">→ Ss1..Ss4</text>
+  `;
+}
+
+document.getElementById('btnExportSVG').addEventListener('click', () => {
+  const svgEl = document.getElementById('circuitSVG');
+  const blob = new Blob([svgEl.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'dslcc_ct_schematic.svg';
+  a.click();
+});
+
+function updateBode(p) {
+  const fMin = Math.max(1e3, p.f_sw * 0.1);
+  const fMax = Math.max(100e3, p.f_sw * 10);
+  const useMHz = fMax >= 2e6;
+  const fScale = useMHz ? 1e6 : 1e3;
+  const fUnit = useMHz ? 'MHz' : 'kHz';
+  const fShort = useMHz ? 'M' : 'k';
+  const nPts = 240;
+  const freqs = [], mags = [], phases = [];
+  const H0 = p.R_sh / p.N_0;
+  for (let i = 0; i < nPts; i++) {
+    const f = fMin + (fMax - fMin) * i / (nPts - 1);
+    const H = filterTransfer(2 * Math.PI * f, p);
+    freqs.push(f / fScale);
+    mags.push(20 * Math.log10(Math.max(1e-9, cAbs(H) / H0)));
+    let ph = cArg(H) * 180 / Math.PI;
+    if (ph > 0) ph -= 360;
+    phases.push(ph);
+  }
+  const fswU = p.f_sw / fScale;
+  const fmtTick = v => useMHz ? (v >= 10 ? v.toFixed(1) : v.toFixed(2)) : v.toFixed(0);
+  const fmtMark = v => useMHz ? v.toFixed(2) : v.toFixed(0);
+  const markers = [
+    { x: fswU, label: `f_sw (${fmtMark(fswU)}${fShort})`, color: '#1f77b4' },
+    { x: 3 * fswU, label: `3f_sw (${fmtMark(3 * fswU)}${fShort})`, color: '#ff7f0e' },
+    { x: 5 * fswU, label: `5f_sw`, color: '#2ca02c' },
+  ];
+  drawLineChart(document.getElementById('cvBodeMag'), {
+    title: 'CT RLC Filter Normalized Magnitude Response',
+    xLabel: `Frequency [${fUnit}]`,
+    yLabel: 'Gain |H(f)/H(0)| [dB]',
+    xMin: fMin / fScale, xMax: fMax / fScale, xFmt: fmtTick,
+    vMarkers: markers,
+    legendPos: 'top-right',
+    series: [{ label: 'RLC Filter Gain [dB]', color: '#1f77b4', x: freqs, y: mags }],
+  });
+  drawLineChart(document.getElementById('cvBodePhase'), {
+    title: 'CT RLC Filter Phase Response',
+    xLabel: `Frequency [${fUnit}]`,
+    yLabel: 'Phase ∠H(f) [deg]',
+    xMin: fMin / fScale, xMax: fMax / fScale, yMin: -185, yMax: 5, xFmt: fmtTick, yFmt: v => v.toFixed(0),
+    vMarkers: markers,
+    legendPos: 'top-right',
+    series: [{ label: 'RLC Filter Phase [deg]', color: '#2ca02c', x: freqs, y: phases }],
+  });
+}
+
+const STORAGE_LAST_KEY = 'dslcc_ct_last_state_v3';
+const STORAGE_HIST_KEY = 'dslcc_ct_history_v1';
+const MAX_HISTORY = 30;
+const PARAM_IDS = Object.keys(DEFAULTS);
+
+let historyItems = [];
+let activeHistoryId = null;
+let historyDebounceTimer = null;
+
+function captureRawState() {
+  const st = {};
+  for (const id of PARAM_IDS) {
+    const el = document.getElementById(id);
+    if (el) st[id] = el.value;
+  }
+  const wk = document.getElementById('waveK');
+  if (wk) st.waveK = wk.value;
+  return st;
+}
+
+function applyRawState(st) {
+  if (!st || typeof st !== 'object') return;
+  for (const id of PARAM_IDS) {
+    const el = document.getElementById(id);
+    if (el && st[id] !== undefined) el.value = st[id];
+  }
+  const wk = document.getElementById('waveK');
+  if (wk && st.waveK !== undefined) wk.value = st.waveK;
+  // Sync detune slider to match restored C_st
+  const p = readParams();
+  const w0 = 2.0 * Math.PI * p.f_sw;
+  const detEl = document.getElementById('detune_cst');
+  if (detEl && p.L_st > p.L_sc + 1e-12) {
+    const Cst_res = 1.0 / (w0 * w0 * (p.L_st - p.L_sc));
+    const detPct = ((p.C_st / Cst_res) - 1.0) * 100.0;
+    detEl.value = Math.max(-10, Math.min(10, detPct)).toFixed(1);
+  }
+}
+
+function stateSignature(st) {
+  return PARAM_IDS.map(id => `${id}=${st[id] ?? ''}`).join('|');
+}
+
+function summarizeState(st) {
+  return `f=${st.f_sw}k E=${st.E_p}/${st.E_s}V Cst=${st.C_st}n Rd=${st.R_d}Ω Lf=${st.L_f}μ Cf=${st.C_f}n`;
+}
+
+function saveLastState() {
+  try {
+    localStorage.setItem(STORAGE_LAST_KEY, JSON.stringify(captureRawState()));
+  } catch (_) {}
+}
+
+function persistHistory() {
+  try {
+    localStorage.setItem(STORAGE_HIST_KEY, JSON.stringify(historyItems));
+  } catch (_) {}
+}
+
+function pushHistory(manual = false) {
+  const st = captureRawState();
+  const sig = stateSignature(st);
+  if (!manual && historyItems.length > 0 && historyItems[0].sig === sig) {
+    activeHistoryId = historyItems[0].id;
+    renderHistory();
+    return;
+  }
+  const now = new Date();
+  const ts = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+  const item = {
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    time: ts,
+    tag: manual ? '手動保存' : '自動',
+    sig,
+    summary: summarizeState(st),
+    state: st,
+  };
+  historyItems = [item, ...historyItems.filter(h => h.sig !== sig)].slice(0, MAX_HISTORY);
+  activeHistoryId = item.id;
+  persistHistory();
+  renderHistory();
+}
+
+function scheduleAutoHistory() {
+  saveLastState();
+  clearTimeout(historyDebounceTimer);
+  historyDebounceTimer = setTimeout(() => pushHistory(false), 1200);
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!el) return;
+  if (historyItems.length === 0) {
+    el.innerHTML = '<div class="hint" style="padding:4px 2px;">まだ履歴はありません（値を変更すると自動で記録されます）</div>';
+    return;
+  }
+  el.innerHTML = historyItems.map(h => `
+    <div class="history-item ${h.id === activeHistoryId ? 'active' : ''}" data-hid="${h.id}">
+      <div class="history-meta">
+        <div class="history-time"><span>${h.time}</span><span style="color:#2563eb;">${h.tag}</span></div>
+        <div class="history-desc" title="${h.summary}">${h.summary}</div>
+      </div>
+      <button class="history-del" data-del="${h.id}" title="削除">×</button>
+    </div>
+  `).join('');
+}
+
+function loadSavedStateAndHistory() {
+  try {
+    const rawHist = localStorage.getItem(STORAGE_HIST_KEY);
+    if (rawHist) {
+      const parsed = JSON.parse(rawHist);
+      if (Array.isArray(parsed)) historyItems = parsed;
+    }
+    const rawLast = localStorage.getItem(STORAGE_LAST_KEY);
+    if (rawLast) {
+      applyRawState(JSON.parse(rawLast));
+      const sig = stateSignature(captureRawState());
+      const match = historyItems.find(h => h.sig === sig);
+      if (match) activeHistoryId = match.id;
+    }
+  } catch (_) {}
+  renderHistory();
+}
+
+// Event listeners
+document.querySelectorAll('.sidebar input').forEach(el => {
+  el.addEventListener('input', () => {
+    if (el.id === 'detune_cst') {
+      const p = readParams();
+      if (p.L_st > p.L_sc + 1e-12) {
+        const w0 = 2.0 * Math.PI * p.f_sw;
+        const Cst_res = 1.0 / (w0 * w0 * (p.L_st - p.L_sc));
+        const pct = parseFloat(el.value);
+        document.getElementById('C_st').value = fmtInputVal(Cst_res * (1.0 + pct / 100.0) * 1e9);
+      }
+    }
+    updateAll();
+    scheduleAutoHistory();
+  });
+});
+
+document.getElementById('waveK').addEventListener('input', () => {
+  const p = readParams();
+  updateWaveforms(p);
+  updateSchematic(p);
+  saveLastState();
+});
+
+document.getElementById('historyList').addEventListener('click', e => {
+  const delBtn = e.target.closest('[data-del]');
+  if (delBtn) {
+    e.stopPropagation();
+    const id = Number(delBtn.dataset.del);
+    historyItems = historyItems.filter(h => h.id !== id);
+    if (activeHistoryId === id) activeHistoryId = null;
+    persistHistory();
+    renderHistory();
+    return;
+  }
+  const itemEl = e.target.closest('[data-hid]');
+  if (!itemEl) return;
+  const id = Number(itemEl.dataset.hid);
+  const found = historyItems.find(h => h.id === id);
+  if (!found) return;
+  activeHistoryId = found.id;
+  applyRawState(found.state);
+  saveLastState();
+  updateAll();
+  renderHistory();
+});
+
+document.getElementById('btnSaveHistory').addEventListener('click', () => pushHistory(true));
+document.getElementById('btnClearHistory').addEventListener('click', () => {
+  historyItems = [];
+  activeHistoryId = null;
+  persistHistory();
+  renderHistory();
+});
+
+document.getElementById('btnAutoTune').addEventListener('click', () => {
+  const p = readParams();
+  if (p.L_pt <= p.L_pc + 1e-12 || p.L_st <= p.L_sc + 1e-12) {
+    alert('共振Cの自動計算には L_pt > L_pc および L_st > L_sc である必要があります。');
+    return;
+  }
+  const w0 = 2.0 * Math.PI * p.f_sw;
+  const w2 = w0 * w0;
+  document.getElementById('C_pc').value = fmtInputVal(1.0 / (w2 * p.L_pc) * 1e9);
+  document.getElementById('C_pt').value = fmtInputVal(1.0 / (w2 * (p.L_pt - p.L_pc)) * 1e9);
+  document.getElementById('C_sc').value = fmtInputVal(1.0 / (w2 * p.L_sc) * 1e9);
+  document.getElementById('C_st').value = fmtInputVal(1.0 / (w2 * (p.L_st - p.L_sc)) * 1e9);
+  document.getElementById('detune_cst').value = '0';
+  updateAll();
+  pushHistory(false);
+});
+
+document.getElementById('btnAutoFilter').addEventListener('click', () => {
+  const p = readParams();
+  // Scale RLC filter to current f_sw: f_c = 3.6 * f_sw, Z0 = sqrt(L_f/C_f) = 34 ohm
+  const fcTarget = 3.6 * p.f_sw;
+  const wc = 2.0 * Math.PI * fcTarget;
+  const Z0 = Math.max(10.0, (p.R_sh + p.R_d) / 0.72);
+  const Lf_uH = (Z0 / wc) * 1e6;
+  const Cf_nF = (1.0 / (wc * Z0)) * 1e9;
+  document.getElementById('L_f').value = fmtInputVal(Lf_uH);
+  document.getElementById('C_f').value = fmtInputVal(Cf_nF);
+  updateAll();
+  pushHistory(false);
+});
+
+function applyPreset(preset, detuneVal = '2.6') {
+  for (const [k, v] of Object.entries(preset)) {
+    const el = document.getElementById(k);
+    if (el) el.value = v;
+  }
+  document.getElementById('detune_cst').value = detuneVal;
+  updateAll();
+  saveLastState();
+  pushHistory(false);
+}
+
+document.getElementById('btnReset').addEventListener('click', () => applyPreset(DEFAULTS, '2.6'));
+document.getElementById('btnPreset85k').addEventListener('click', () => applyPreset(DEFAULTS, '2.6'));
+document.getElementById('btnPreset678M').addEventListener('click', () => applyPreset(PRESET_678M, '2.6'));
+
+document.getElementById('btnDownloadHTML').addEventListener('click', () => {
+  const clone = document.documentElement.cloneNode(true);
+  // Sync current input values into value attributes so downloaded HTML opens with current design
+  const srcInputs = document.querySelectorAll('input');
+  const dstInputs = clone.querySelectorAll('input');
+  srcInputs.forEach((inp, i) => {
+    if (dstInputs[i]) dstInputs[i].setAttribute('value', inp.value);
+  });
+  // Clear dynamic DOM containers that are regenerated on load
+  ['historyList', 'waveMetrics', 'stressTable', 'circuitSVG'].forEach(id => {
+    const el = clone.querySelector('#' + id);
+    if (el) el.innerHTML = '';
+  });
+  const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const fswVal = document.getElementById('f_sw').value || '85';
+  a.download = `dslcc_ct_simulator_${fswVal}kHz.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+document.getElementById('btnExportCSV').addEventListener('click', () => {
+  if (!lastSweep) return;
+  const lines = ['k,gnss_dpf,gnss_P_tr_kW,gnss_eff_pct,dpf1_dpf,dpf1_P_tr_kW,dpf1_eff_pct,filt_dpf,filt_P_tr_kW,filt_eff_pct'];
+  for (let i = 0; i < lastSweep.gnss.length; i++) {
+    const g = lastSweep.gnss[i], d = lastSweep.dpf1[i], f = lastSweep.dpf1_filter[i];
+    lines.push([g.k, g.dpf, g.P_tr_kW, g.eff_pct, d.dpf, d.P_tr_kW, d.eff_pct, f.dpf, f.P_tr_kW, f.eff_pct].map(v => v.toFixed(5)).join(','));
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'dslcc_ct_sweep.csv';
+  a.click();
+});
+
+// ============================================================================
+// Pure-JS Vector PDF Exporter for Publication-Quality Figure 13 (Times-Roman)
+// ============================================================================
+function hexToRgb01(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return [0.1, 0.1, 0.1];
+  return [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255];
+}
+function pdfEsc(str) {
+  return String(str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+}
+function pdfApproxWidth(str, size) {
+  return str.length * size * 0.48;
+}
+
+function buildFigure13VectorPDF(specs) {
+  // IEEE compact 3-panel vector PDF: 360 x 466 pt (~127 x 164 mm)
+  // No top titles; (a), (b), (c) centered below each subplot; X-axis label on (c) only.
+  const pageW = 360;
+  const plotH = 112;
+  const padL = 46, padR = 12, padT = 8;
+  const panelGap = 6;
+  const topMargin = 8, botMargin = 6;
+
+  const panelPadsB = specs.map(sp => (sp.xLabel && sp.subLabel ? 36 : (sp.xLabel || sp.subLabel ? 26 : 16)));
+  const panelHeights = panelPadsB.map(pb => padT + plotH + pb);
+  const pageH = topMargin + panelHeights.reduce((a, b) => a + b, 0) + panelGap * (specs.length - 1) + botMargin;
+
+  const ops = [];
+  const f = n => n.toFixed(2);
+
+  // White page background
+  ops.push(`1 1 1 rg 0 0 ${f(pageW)} ${f(pageH)} re f`);
+
+  let curTop = pageH - topMargin;
+  specs.forEach((sp, pIdx) => {
+    const padB = panelPadsB[pIdx];
+    const boxTop = curTop;
+    const boxBot = boxTop - panelHeights[pIdx];
+    curTop = boxBot - panelGap;
+
+    const x0 = padL, x1 = pageW - padR;
+    const y0 = boxBot + padB, y1 = boxTop - padT;
+    const pw = x1 - x0, ph = y1 - y0;
+
+    const xMin = sp.xMin, xMax = sp.xMax;
+    const yMin = sp.yMin, yMax = sp.yMax;
+    const xMap = x => x0 + ((x - xMin) / (xMax - xMin)) * pw;
+    const yMap = y => y0 + ((y - yMin) / (yMax - yMin)) * ph;
+
+    // 1. Shaded multiple zero-crossing region inside plot + upright text strictly INSIDE red zone
+    if (sp.shadeRegions && sp.shadeRegions.length) {
+      ops.push('q');
+      ops.push(`${f(x0)} ${f(y0)} ${f(pw)} ${f(ph)} re W n`);
+      for (const sr of sp.shadeRegions) {
+        const rx1 = Math.max(xMin, sr.x1), rx2 = Math.min(xMax, sr.x2);
+        const sx1 = xMap(rx1);
+        const sx2 = xMap(rx2);
+        const wRed = sx2 - sx1;
+        if (wRed > 0.5) {
+          ops.push('0.96 0.91 0.91 rg');
+          ops.push(`${f(sx1)} ${f(y0)} ${f(wRed)} ${f(ph)} re f`);
+
+          if (sr.label && wRed >= 12) {
+            const cx = (sx1 + sx2) / 2;
+            const { lines, fontSize } = wrapMultipleZC(wRed - 4, 7.6, pdfApproxWidth);
+            const lineH = fontSize * 1.22;
+            const blockH = lines.length * lineH + 3;
+            const yNorm = findClearYNorm(sp.series, xMin, xMax, yMin, yMax, rx1, rx2, sp.legendPos || 'bottom-right', blockH / ph);
+            const cy = y0 + ph * yNorm;
+            const yFirst = cy + ((lines.length - 1) * lineH) / 2 - fontSize * 0.3;
+
+            ops.push('0.56 0.18 0.19 rg');
+            lines.forEach((line, li) => {
+              const lw = pdfApproxWidth(line, fontSize);
+              ops.push(`BT /F1 ${fontSize.toFixed(1)} Tf ${f(cx - lw / 2)} ${f(yFirst - li * lineH)} Td (${pdfEsc(line)}) Tj ET`);
+            });
+          }
+        }
+      }
+      ops.push('Q');
+    }
+
+    // 2. Grid lines & tick labels
+    ops.push('0.84 0.86 0.88 RG 0.45 w [] 0 d');
+    const nXT = 6;
+    for (let i = 0; i <= nXT; i++) {
+      const xv = xMin + (xMax - xMin) * i / nXT;
+      const xp = xMap(xv);
+      if (i > 0 && i < nXT) ops.push(`${f(xp)} ${f(y0)} m ${f(xp)} ${f(y1)} l S`);
+      const lbl = xv.toFixed(2);
+      const tw = pdfApproxWidth(lbl, 8.5);
+      ops.push(`0 0 0 rg BT /F1 8.5 Tf ${f(xp - tw / 2)} ${f(y0 - 10)} Td (${pdfEsc(lbl)}) Tj ET`);
+    }
+    const nYT = 5;
+    for (let i = 0; i <= nYT; i++) {
+      const yv = yMin + (yMax - yMin) * i / nYT;
+      const yp = yMap(yv);
+      if (i > 0 && i < nYT) ops.push(`${f(x0)} ${f(yp)} m ${f(x1)} ${f(yp)} l S`);
+      const lbl = sp.yFmt ? sp.yFmt(yv) : yv.toFixed(2);
+      const tw = pdfApproxWidth(lbl, 8.5);
+      ops.push(`0 0 0 rg BT /F1 8.5 Tf ${f(x0 - tw - 4)} ${f(yp - 3)} Td (${pdfEsc(lbl)}) Tj ET`);
+    }
+
+    // 3. Data curves (3 calm academic lines, clipped to plot box)
+    ops.push('q');
+    ops.push(`${f(x0)} ${f(y0)} ${f(pw)} ${f(ph)} re W n`);
+    for (const s of sp.series) {
+      const [r, g, b] = hexToRgb01(s.color);
+      const lw = (s.width || 2.3) * 0.58;
+      const dash = s.dash && s.dash.length ? `[${s.dash.map(d => (d * 0.6).toFixed(1)).join(' ')}] 0 d` : '[] 0 d';
+      ops.push(`${f(r)} ${f(g)} ${f(b)} RG ${f(lw)} w ${dash} 1 J 1 j`);
+      let started = false, seg = [];
+      const flushSeg = () => { if (seg.length > 1) ops.push(seg.join(' ') + ' S'); seg = []; };
+      for (let i = 0; i < s.x.length; i++) {
+        if (!Number.isFinite(s.y[i])) { flushSeg(); started = false; continue; }
+        const xp = xMap(s.x[i]), yp = yMap(s.y[i]);
+        seg.push(`${f(xp)} ${f(yp)} ${started ? 'l' : 'm'}`);
+        started = true;
+      }
+      flushSeg();
+    }
+    ops.push('Q');
+
+    // 4. Vertical critical boundary marker (k_crit) + leader arrow placed in curve-free open space
+    if (sp.vMarkers) {
+      for (const vm of sp.vMarkers) {
+        if (vm.x >= xMin && vm.x <= xMax) {
+          const xp = xMap(vm.x);
+          const [r, g, b] = hexToRgb01(vm.color || '#A8383B');
+          ops.push(`${f(r)} ${f(g)} ${f(b)} RG 0.85 w [3 2] 0 d ${f(xp)} ${f(y0)} m ${f(xp)} ${f(y1)} l S [] 0 d`);
+
+          const valStr = ` = ${vm.x.toFixed(3)}`;
+          const kcW = pdfApproxWidth('kcrit' + valStr, 8.2);
+          const lblX = Math.min(x1 - kcW - 6, xp + 22);
+          const xLblStart = xMin + ((lblX - x0) / pw) * (xMax - xMin);
+          const xLblEnd = xMin + ((lblX + kcW - x0) / pw) * (xMax - xMin);
+          const yNorm = findClearYNorm(sp.series, xMin, xMax, yMin, yMax, xLblStart, xLblEnd, sp.legendPos || 'bottom-right', 13 / ph);
+          const yArrow = y0 + ph * yNorm;
+
+          // Graceful curved arc arrow (quadratic -> exact PDF cubic Bezier) to vertical dashed line
+          const xStart = lblX - 3;
+          const yStart = yArrow;
+          const xEnd = xp + 1.0;
+          const dyArc = (yNorm > 0.5 ? -1 : 1) * 9;
+          const yEnd = Math.max(y0 + 6, Math.min(y1 - 6, yStart + dyArc));
+          const qx = (xStart + xEnd) * 0.5;
+          const qy = yStart;
+          const c1x = xStart + (2 / 3) * (qx - xStart), c1y = yStart + (2 / 3) * (qy - yStart);
+          const c2x = xEnd + (2 / 3) * (qx - xEnd), c2y = yEnd + (2 / 3) * (qy - yEnd);
+
+          ops.push(`${f(r)} ${f(g)} ${f(b)} RG 0.8 w [] 0 d ${f(xStart)} ${f(yStart)} m ${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(xEnd)} ${f(yEnd)} c S`);
+
+          // Arrowhead aligned to exact curve tangent at end point
+          const tx = xEnd - qx, ty = yEnd - qy;
+          const tLen = Math.hypot(tx, ty) || 1;
+          const ux = tx / tLen, uy = ty / tLen;
+          const aLen = 5.0, aWid = 2.1;
+          const p1x = xEnd - ux * aLen - uy * aWid, p1y = yEnd - uy * aLen + ux * aWid;
+          const p2x = xEnd - ux * aLen + uy * aWid, p2y = yEnd - uy * aLen - ux * aWid;
+          ops.push(`${f(r)} ${f(g)} ${f(b)} rg ${f(xEnd)} ${f(yEnd)} m ${f(p1x)} ${f(p1y)} l ${f(p2x)} ${f(p2y)} l f`);
+
+          ops.push(`${f(r)} ${f(g)} ${f(b)} rg BT /F3 8.5 Tf ${f(lblX)} ${f(yArrow - 2.6)} Td (k) Tj /F1 6 Tf -1.8 Ts (crit) Tj 0 Ts /F1 8.5 Tf (${pdfEsc(valStr)}) Tj ET`);
+        }
+      }
+    }
+
+    // 5. Axis border box & inward ticks
+    ops.push('0.1 0.1 0.1 RG 0.75 w [] 0 d');
+    ops.push(`${f(x0)} ${f(y0)} ${f(pw)} ${f(ph)} re S`);
+    for (let i = 1; i < nXT; i++) {
+      const xp = xMap(xMin + (xMax - xMin) * i / nXT);
+      ops.push(`${f(xp)} ${f(y0)} m ${f(xp)} ${f(y0 + 3)} l S`);
+    }
+    for (let i = 1; i < nYT; i++) {
+      const yp = yMap(yMin + (yMax - yMin) * i / nYT);
+      ops.push(`${f(x0)} ${f(yp)} m ${f(x0 + 3)} ${f(yp)} l S`);
+    }
+
+    // 6. X-axis label & subfigure label (a)/(b)/(c)
+    if (sp.xLabel) {
+      const xLblBase = 'Coupling coefficient ';
+      const xTotW = pdfApproxWidth(xLblBase + 'k', 9);
+      ops.push(`0 0 0 rg BT /F1 9 Tf ${f(x0 + pw / 2 - xTotW / 2)} ${f(y0 - 21)} Td (${xLblBase}) Tj /F3 9 Tf (k) Tj ET`);
+    }
+    if (sp.subLabel) {
+      const sw = pdfApproxWidth(sp.subLabel, 9.5);
+      const subY = sp.xLabel ? (y0 - 33) : (y0 - 21);
+      ops.push(`0 0 0 rg BT /F1 9.5 Tf ${f(x0 + pw / 2 - sw / 2)} ${f(subY)} Td (${pdfEsc(sp.subLabel)}) Tj ET`);
+    }
+
+    // Y label (rotated 90 deg CCW; true slanted italic eta via 0.21 shear!)
+    ops.push('q');
+    const yMid = y0 + ph / 2;
+    if (sp.pdfYLabel === 'Efficiency_ETA') {
+      // Exact Times-Roman 9pt AFM width for "Efficiency " = 4.415 * 9 = 39.74 pt; Symbol eta = 5.43 + slant = 6.2 pt
+      const w1 = 39.74;
+      const w2 = 6.2;
+      const w3 = 15.74;
+      const yTotW = w1 + w2 + w3;
+      ops.push(`0 1 -1 0 12 ${f(yMid - yTotW / 2)} cm`);
+      ops.push(`0 0 0 rg BT /F1 9 Tf 0 0 Td (Efficiency ) Tj ET`);
+      ops.push(`0 0 0 rg BT /F4 9 Tf 1 0 0.21 1 ${f(w1)} 0 Tm (h) Tj ET`);
+      ops.push(`0 0 0 rg BT /F1 9 Tf ${f(w1 + w2)} 0 Td ( [%]) Tj ET`);
+    } else if (sp.pdfYLabel === 'Transferred power P_tr [kW]') {
+      const yTotW = pdfApproxWidth('Transferred power Ptr [kW]', 9);
+      ops.push(`0 1 -1 0 12 ${f(yMid - yTotW / 2)} cm`);
+      ops.push(`0 0 0 rg BT /F1 9 Tf 0 0 Td (Transferred power ) Tj /F3 9 Tf (P) Tj /F1 6.5 Tf -2 Ts (tr) Tj 0 Ts /F1 9 Tf ( [kW]) Tj ET`);
+    } else {
+      const yTotW = pdfApproxWidth(sp.yLabel, 9);
+      ops.push(`0 1 -1 0 12 ${f(yMid - yTotW / 2)} cm`);
+      ops.push(`0 0 0 rg BT /F1 9 Tf 0 0 Td (${pdfEsc(sp.yLabel)}) Tj ET`);
+    }
+    ops.push('Q');
+
+    // 7. Legend Box
+    const lh = 10.5;
+    const legH = sp.series.length * lh + 6;
+    let maxLW = 0;
+    for (const s of sp.series) maxLW = Math.max(maxLW, pdfApproxWidth(s.label, 8));
+    const legW = maxLW + 24;
+    let lx = x1 - legW - 6;
+    let lyBot = y0 + 6;
+    if (sp.legendPos === 'top-left') { lx = x0 + 6; lyBot = y1 - legH - 6; }
+    else if (sp.legendPos === 'top-right') { lx = x1 - legW - 6; lyBot = y1 - legH - 6; }
+
+    ops.push(`1 1 1 rg 0.72 0.75 0.78 RG 0.5 w [] 0 d ${f(lx)} ${f(lyBot)} ${f(legW)} ${f(legH)} re B`);
+    sp.series.forEach((s, idx) => {
+      const yy = lyBot + legH - 8 - idx * lh;
+      const [r, g, b] = hexToRgb01(s.color);
+      const dash = s.dash && s.dash.length ? `[${s.dash.map(d => (d * 0.6).toFixed(1)).join(' ')}] 0 d` : '[] 0 d';
+      ops.push(`${f(r)} ${f(g)} ${f(b)} RG 1.4 w ${dash} ${f(lx + 4)} ${f(yy)} m ${f(lx + 17)} ${f(yy)} l S [] 0 d`);
+      ops.push(`0 0 0 rg BT /F1 8 Tf ${f(lx + 20)} ${f(yy - 2.6)} Td (${pdfEsc(s.label)}) Tj ET`);
+    });
+  });
+
+  const stream = ops.join('\n') + '\n';
+  const objects = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R /F4 7 0 R >> >> /Contents 8 0 R >>\nendobj\n`,
+    '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>\nendobj\n',
+    '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>\nendobj\n',
+    '6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic >>\nendobj\n',
+    '7 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>\nendobj\n',
+    `8 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`,
+  ];
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const obj of objects) {
+    offsets.push(pdf.length);
+    pdf += obj;
+  }
+  const xrefPos = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i < offsets.length; i++) {
+    pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return new Blob([pdf], { type: 'application/pdf' });
+}
+
+function downloadPDF(specs, filename) {
+  const blob = buildFigure13VectorPDF(specs);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+function exportSinglePanelPDF(idx, filename) {
+  if (!lastFig13Specs || !lastFig13Specs[idx]) return;
+  const sp = { ...lastFig13Specs[idx], xLabel: 'Coupling coefficient k', subLabel: '' };
+  downloadPDF([sp], filename);
+}
+
+document.getElementById('btnExportPDF').addEventListener('click', () => {
+  if (!lastFig13Specs) return;
+  downloadPDF(lastFig13Specs, 'fig13_dslcc_ct.pdf');
+});
+document.getElementById('btnExportPDF_all').addEventListener('click', () => {
+  if (!lastFig13Specs) return;
+  downloadPDF(lastFig13Specs, 'fig13_dslcc_ct.pdf');
+});
+document.getElementById('btnExportPDF_a').addEventListener('click', () => exportSinglePanelPDF(0, 'fig13a_dpf.pdf'));
+document.getElementById('btnExportPDF_b').addEventListener('click', () => exportSinglePanelPDF(1, 'fig13b_power.pdf'));
+document.getElementById('btnExportPDF_c').addEventListener('click', () => exportSinglePanelPDF(2, 'fig13c_efficiency.pdf'));
+
+document.getElementById('btnExportPNG').addEventListener('click', () => {
+  const ids = ['cvDPF', 'cvPower', 'cvEff'];
+  const cvs = ids.map(id => document.getElementById(id));
+  const gap = 12;
+  const out = document.createElement('canvas');
+  out.width = cvs[0].width;
+  out.height = cvs.reduce((s, c) => s + c.height, 0) + gap * (cvs.length - 1);
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  let y = 0;
+  for (const c of cvs) { ctx.drawImage(c, 0, y); y += c.height + gap; }
+  const a = document.createElement('a');
+  a.href = out.toDataURL('image/png');
+  a.download = 'dslcc_ct_fig13.png';
+  a.click();
+});
+
+document.getElementById('btnExportWavePNG').addEventListener('click', () => {
+  const ids = ['cvWaveGNSS', 'cvWaveDPF1', 'cvWaveFilt', 'cvWaveCT'];
+  const cvs = ids.map(id => document.getElementById(id));
+  const gap = 12;
+  const out = document.createElement('canvas');
+  out.width = cvs[0].width;
+  out.height = cvs.reduce((s, c) => s + c.height, 0) + gap * (cvs.length - 1);
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  let y = 0;
+  for (const c of cvs) {
+    ctx.drawImage(c, 0, y);
+    y += c.height + gap;
+  }
+  const a = document.createElement('a');
+  a.href = out.toDataURL('image/png');
+  a.download = 'dslcc_ct_waveforms.png';
+  a.click();
+});
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Initial load & render
+loadSavedStateAndHistory();
+updateAll();
+if (historyItems.length === 0) pushHistory(false);
+</script>
+</body>
+</html>
